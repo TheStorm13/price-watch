@@ -106,7 +106,7 @@ Direct `main.py collect` сохраняет обычный режим; новы�
 - [x] Мигрировать frontend start input и всех consumers, реализовать split button и меню на существующих primitives, обновить mockApi для правдоподобного различия режимов и убрать устаревшее сообщение в настройках. Проверить по одному запросу на действие, подготовку Tauri, блокировки, ошибки и клавиатуру.
 - [x] Проверить расширение pending targets в CollectionService, продолжение и точный retry полного запуска. Запустить релевантные тесты tests.test_api, tests.test_collection_service, tests.test_product_variants, tests.test_price_watch_cli и существующие variant/retry integration suites, найденные при реализации; PostgreSQL — только с отдельной disposable TEST_DATABASE_URL. Отдельно проверить numeric/raw без DATABASE_URL и оба CLI imports. Если тестовая БД недоступна, явно оставить интеграционные критерии непроверенными.
 - [x] Запустить targeted frontend tests для AppShell/CollectionProvider и связанных consumers, `npm --prefix frontend run lint`, узкий demo E2E для меню и режимов. Нативную сборку и native UI smoke не запускать; desktop проверяет пользователь на Arch GNOME. Демо не считать доказательством live-сбора.
-- [ ] Обновить затронутые постоянные документы, проверить diff и отсутствие изменений пользовательских данных. Commit всех изменений задачи, обновление CodeGraph/Repowise и настроенных страниц по vibe-flow, затем предъявить результат для приёмки с выполненными проверками и ограничениями.
+- [x] Обновить затронутые постоянные документы, проверить diff и отсутствие изменений пользовательских данных. Commit всех изменений задачи, обновление CodeGraph/Repowise и настроенных страниц по vibe-flow, затем предъявить результат для приёмки с выполненными проверками и ограничениями.
 - [ ] После явной приёмки обновить только соответствующую запись BACKLOG, архивировать change, сократить историческую спеку, commit completion и обновить индексы/страницы.
 
 ## Execution state
@@ -149,8 +149,10 @@ Direct `main.py collect` сохраняет обычный режим; новы�
 - Native build/UI и live маркетплейсы не запускались; desktop оценивает пользователь
   на Arch GNOME. Демо не доказывает live-интеграцию; PostgreSQL проверяется fake connector.
 
-Следующий шаг: финальная проверка diff, commit реализации и обновление существующих
-CodeGraph/Repowise, затем предъявление для пользовательской приёмки. Архивирование и
+Реализация закоммичена: `7c95de9ca349bfebb749b2ada3e3357f711df6b2`. Финальный diff проверен.
+CodeGraph актуален, pendingChanges=0, worktreeMismatch=null. Repowise index и
+last_docs_commit обновлены до этого HEAD; incomplete=null, rescore_pending=[].
+Следующий шаг — пользовательская приёмка реализации. Архивирование и
 обновление BACKLOG выполняются только после явной приёмки.
 
 Repowise review diff не нашёл новых структурных ухудшений; результат partial из-за
