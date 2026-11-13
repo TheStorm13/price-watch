@@ -120,13 +120,12 @@ Direct CLI использует общий executor и безопасную от
 - [x] Через openspec-apply-change добавить миграцию, атомарные stop/finalize, защиту поздних записей, retry cancelled и stopping во все актуальные проверки активности; API tests и disposable PostgreSQL concurrency/migration tests.
 - [x] Реализовать обработку stop в executor/heartbeat/challenge с ожиданием cleanup и сохранением worker health; проверить отмену HTTP/retry/waiting, queued/claim/finish races, crash recovery и освобождение worker для следующего запуска.
 - [x] Добавить кнопку/состояния/ошибки в panel/provider/client/mock, обновить все frontend consumers статусов; component tests, lint/typecheck, узкий demo E2E.
-- [ ] Проверить ordinary/full/single/retry, сохранность истории/настроек и CLI/numeric/raw; обновить затронутые постоянные документы, проверить diff, commit и обновить CodeGraph/Repowise.
+- [x] Проверить ordinary/full/single/retry, сохранность истории/настроек и CLI/numeric/raw; обновить затронутые постоянные документы, проверить diff, commit и обновить CodeGraph/Repowise.
 - [ ] После явной приёмки архивировать change и обновить индексы; unrelated backlog/changes не менять.
 
 ## Execution state
 
-Реализация и проверки завершены; выполняется проверка diff, коммит и синхронизация
-индексов перед пользовательской приёмкой. Согласование: «Приступай» (2026-11-13).
+Реализация, документация и проверки завершены. Готово к пользовательской приёмке. Согласование: «Приступай» (2026-11-13).
 Архивирование ожидает отдельной явной приёмки.
 
 Реализованы API stop, миграция 0024, owned stopping/cancelled, защита поздних записей,
@@ -160,9 +159,21 @@ retry cancelled, heartbeat во время cleanup и обработка challen
 - Постоянные документы обновлены: DATA_AND_API, CURRENT_NUANCES,
   collection-run-execution и desktop-ui-layout specs. OpenSpec strict validation passed.
 - Repowise change risk рассмотрен: structural warnings о размере/сложности существующих
-  panel/provider/repository; новых доказанных функциональных дефектов не установлено.
+  panel/provider/repository/executor; новых доказанных функциональных дефектов не установлено.
+  Предупреждение BaseException в _session проверено: исключение передаётся в __aexit__
+  и повторно выбрасывается; оно не проглатывается, SIGINT/cancellation сохраняются.
   Полный frontend suite и целевые API/DB/executor regression выполнены вместо
   автоматически предложенного полного repo scan. Общий рефакторинг вне задачи не делался.
 
 Native desktop build/UI и live площадки не запускались: desktop проверяет пользователь.
 Миграция исполнялась только на отдельной одноразовой БД; пользовательские данные не трогались.
+
+Коммит реализации: `64424bc9118594933beb144d0d4811b5966815c9`.
+После коммита CodeGraph: state complete, pending changes 0, worktreeMismatch null.
+Repowise index и docs checkpoint проверены на том же SHA, incomplete null,
+rescore_pending пуст; обычный update перестроил 119 детерминированных страниц.
+Model generation отключена настройкой проекта (docs_enabled false), не включалась.
+Тестовый PostgreSQL остановлен. Рабочее дерево перед записью этой проверки чистое.
+Следующий шаг: пользовательская проверка остановки в приложении и явная приёмка;
+после неё архивирование по vibe-flow. Этот verification commit также требует
+обычного обновления индексов/страниц перед передачей результата.
