@@ -37,7 +37,7 @@ npm update undici; не добавлять direct dependency/override. Зафи�
 - [x] Подтвердить audit, цепочки зависимостей, исправленные версии и допустимый диапазон; записать точечное решение в рамках запроса пользователя.
 - [x] Обновить exact Vitest до 5.0.3 и транзитивный undici; проверить только ожидаемые изменения manifest/lockfile и отсутствие vulnerabilities.
 - [x] Выполнить весь frontend unit-набор и TypeScript; проверить установку из lockfile без изменения версий.
-- [ ] Проверить diff, commit и обновить CodeGraph/Repowise; предъявить результат на приёмку.
+- [x] Проверить diff, commit и обновить CodeGraph/Repowise; предъявить результат на приёмку.
 - [ ] После явной приёмки архивировать change по vibe-flow и обновить индексы.
 
 ## Execution state
@@ -59,5 +59,6 @@ siginfo/stackback), magic-string 1.4.5, @types/estree 1.0.10. Production pins н
 Funding остаётся информационным сообщением. Новый Vitest выводит статистику стоимости
 создания jsdom; это рекомендация оптимизации тестов, изоляция тестов не менялась.
 Нативная сборка, native UI и live-сбор не запускались; runtime-код не изменён.
-Следующий шаг — commit, обновление CodeGraph/Repowise и предъявление результата
-на пользовательскую приёмку. Приёмка ещё не получена; другие активные changes не менялись.
+Реализация закоммичена в e84043e. CodeGraph обновлён (pendingChanges=0,
+worktreeMismatch=null); Repowise index/docs checkpoints соответствуют e84043e,
+incomplete=null, rescore_pending=[]. Следующий шаг — пользовательская приёмка. Приёмка ещё не получена; другие активные changes не менялись.
