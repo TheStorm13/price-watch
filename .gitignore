@@ -25,3 +25,4 @@ frontend/vite.config.d.ts
 *.tsbuildinfo
 __pycache__/
 *.pyc
+.idea/
