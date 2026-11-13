@@ -13,7 +13,7 @@ it('offers retry for pending targets despite only a run-level error', () => {
     current: null, challenge: null, startedAt: '2026-10-22', finishedAt: '2026-10-22',
     retryableCount: 5, diagnosticsStatus: 'complete', retryScopeIncomplete: true }
   vi.mocked(useCollection).mockReturnValue({ run, continueRun: vi.fn(), dismiss: vi.fn(), retryErrors: vi.fn(),
-    isContinuing: false, continueError: null, isRetrying: false, retryError: null, isStarting: false, startError: null, start: vi.fn() })
+    isContinuing: false, continueError: null, stopRun: vi.fn(), isStopping: false, stopError: null, isRetrying: false, retryError: null, isStarting: false, startError: null, start: vi.fn() })
   const view = render(<ActiveCollectionPanel />)
   expect(screen.getByRole('button', { name: 'Повторить неудавшиеся и оставшиеся' })).toBeEnabled()
   expect(screen.getByText(/Повторятся только известные варианты/)).toBeVisible()
@@ -89,4 +89,33 @@ it('shows actual marketplace stages before any result and a neutral label before
     expect(screen.getByText('0 из 5')).toBeVisible()
     expect(screen.queryByText(/Подготавливаем запуск|ID 123/)).not.toBeInTheDocument()
   }
+})
+
+it.each(['queued', 'running', 'waiting_for_user'] as const)('offers stop while %s and renders cancellation with actual counters', async (status) => {
+  const { fireEvent } = await import('@testing-library/react')
+  const stopRun = vi.fn()
+  const run: CollectionRun = { id: 6, status, totalCount: 5, successCount: 1, failureCount: 0,
+    current: null, challenge: null, startedAt: '2026-11-13', finishedAt: null,
+    retryableCount: 0, diagnosticsStatus: 'complete', retryScopeIncomplete: false }
+  vi.mocked(useCollection).mockReturnValue({ ...useCollection(), run, stopRun, isStopping: false, stopError: null, isContinuing: false, continueError: null })
+  const view = render(<ActiveCollectionPanel />)
+  fireEvent.click(screen.getByRole('button', { name: 'Остановить' }))
+  expect(stopRun).toHaveBeenCalledOnce()
+  vi.mocked(useCollection).mockReturnValue({ ...useCollection(), isStopping: true })
+  view.rerender(<ActiveCollectionPanel />)
+  expect(screen.getByRole('button', { name: 'Останавливаем…' })).toBeDisabled()
+  expect(screen.queryByRole('button', { name: 'Проверка пройдена' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Закрыть' })).not.toBeInTheDocument()
+  vi.mocked(useCollection).mockReturnValue({ ...useCollection(), isStopping: false, stopError: 'Сеть недоступна' })
+  view.rerender(<ActiveCollectionPanel />)
+  expect(screen.getByRole('alert')).toHaveTextContent('Сеть недоступна')
+  expect(screen.getByRole('button', { name: 'Остановить' })).toBeEnabled()
+  vi.mocked(useCollection).mockReturnValue({ ...useCollection(), stopError: null, run: { ...run, status: 'cancelled', retryableCount: 4 } })
+  view.rerender(<ActiveCollectionPanel />)
+  expect(screen.getByText('Обновление остановлено')).toBeVisible()
+  expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '20')
+  expect(screen.getByText('1 из 5')).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Закрыть' })).toBeEnabled()
+  expect(screen.getByRole('button', { name: 'Повторить неудавшиеся и оставшиеся' })).toBeEnabled()
+  expect(screen.queryByText('Обновление завершено с ошибками')).not.toBeInTheDocument()
 })

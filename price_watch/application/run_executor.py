@@ -3,7 +3,7 @@ import asyncio
 import logging
 import traceback
 from datetime import datetime, timezone
-from ..domain.models import LeaseLost, CollectionSummary
+from ..domain.models import LeaseLost, StopRequested, CollectionSummary
 from .collection_service import CollectionService
 from ..ports.runs import RunExecutionStore
 
@@ -20,12 +20,14 @@ class RunExecutor:
         run = await self.repository.start_direct_run(card_id)
         return await self.execute(run)
 
-    async def _heartbeat(self, lease):
+    async def _heartbeat(self, lease, stopping):
         while True:
             await asyncio.sleep(self.heartbeat_interval)
             try:
                 if not await self.repository.touch_run(lease):
                     raise LeaseLost(f'Владение запуском {lease.run_id} потеряно')
+            except StopRequested:
+                stopping.set()
             except LeaseLost:
                 raise
             except Exception:
@@ -45,27 +47,57 @@ class RunExecutor:
 
     async def execute(self, run):
         lease = run.lease
+        stopping = asyncio.Event()
         work = asyncio.create_task(self._work(run))
-        heartbeat = asyncio.create_task(self._heartbeat(lease))
+        heartbeat = asyncio.create_task(self._heartbeat(lease, stopping))
+        stop = asyncio.create_task(stopping.wait())
         try:
-            done, _ = await asyncio.wait((work, heartbeat), return_when=asyncio.FIRST_COMPLETED)
+            done, _ = await asyncio.wait((work, heartbeat, stop), return_when=asyncio.FIRST_COMPLETED)
             if heartbeat in done:
                 await heartbeat
-            return await work
+            # A committed normal finish wins over a concurrent stop request.
+            if work in done:
+                return await work
+            raise StopRequested()
+        except StopRequested:
+            if not work.done():
+                work.cancel()
+            # Keep heartbeating while connector sessions close. A failed teardown
+            # must propagate to the normal failure path, never publish cancelled.
+            outcome, = await asyncio.gather(work, return_exceptions=True)
+            try:
+                if isinstance(outcome, BaseException) and not isinstance(outcome, (asyncio.CancelledError, StopRequested)):
+                    raise outcome
+                if heartbeat.done():
+                    await heartbeat
+                finished = await self.repository.cancel_run(lease)
+                return CollectionSummary(finished.id, finished.status, finished.total_count,
+                                         finished.success_count, finished.failure_count)
+            except LeaseLost:
+                raise
+            except BaseException as exc:
+                await self._fail(lease, exc)
+                raise
         except LeaseLost:
             raise
         except BaseException as exc:
-            # Stop I/O before marking failed; successful concurrent results already committed stay durable.
             work.cancel()
             await asyncio.gather(work, return_exceptions=True)
-            try:
-                await self.repository.fail_run(lease, {'cardId': None, 'marketplace': None, 'externalId': None,
-                    'at': datetime.now(timezone.utc).isoformat(), 'type': type(exc).__name__,
-                    'message': str(exc), 'traceback': traceback.format_exc()})
-            except LeaseLost:
-                pass
+            await self._fail(lease, exc)
             raise
         finally:
-            work.cancel()
+            # Do not cancel work twice during its asynchronous teardown.
+            if not work.done():
+                work.cancel()
+            await asyncio.gather(work, return_exceptions=True)
             heartbeat.cancel()
-            await asyncio.gather(work, heartbeat, return_exceptions=True)
+            stop.cancel()
+            await asyncio.gather(heartbeat, stop, return_exceptions=True)
+
+    async def _fail(self, lease, exc):
+        try:
+            await self.repository.fail_run(lease, {'cardId': None, 'marketplace': None, 'externalId': None,
+                'at': datetime.now(timezone.utc).isoformat(), 'type': type(exc).__name__,
+                'message': str(exc), 'traceback': ''.join(traceback.format_exception(exc))})
+        except LeaseLost:
+            pass

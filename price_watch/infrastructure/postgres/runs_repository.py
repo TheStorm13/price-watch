@@ -8,7 +8,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.orm import undefer, defer
 from ...domain.diagnostics import bounded_error, MAX_ERRORS
 
-from ...domain.models import RunLease, LeaseLost, TrackedCard
+from ...domain.models import RunLease, LeaseLost, StopRequested, TrackedCard
 from ...domain.collection_policy import CollectionPolicy
 from ...domain.errors import NoCards
 from ...ports.runs import Clock
@@ -21,7 +21,7 @@ from .variant_membership import YANDEX_MEMBERSHIP_LOCK, yandex_owner, yandex_own
 
 _DIAGNOSTIC_LOCK = text('SELECT pg_advisory_xact_lock_shared(578612392)')
 _DIAGNOSTIC_CREATION_LOCK = text('SELECT pg_advisory_xact_lock(578612392)')
-ACTIVE = ('running', 'waiting_for_user')
+ACTIVE = ('running', 'waiting_for_user', 'stopping')
 RETRY_STATUSES = ('failed', 'pending', 'unknown')
 
 
@@ -245,8 +245,8 @@ class RunRepository:
             source = await s.get(CollectionRunRecord, source_run_id, with_for_update=True)
             if source is None:
                 raise LookupError('Запуск не найден')
-            if source.status not in ('failed', 'completed_with_errors'):
-                raise ValueError('Повтор доступен только после завершения с ошибками')
+            if source.status not in ('failed', 'completed_with_errors', 'cancelled'):
+                raise ValueError('Повтор доступен после ошибки или остановки')
             if await s.scalar(select(CollectionRunRecord.id).where(CollectionRunRecord.retry_of_run_id == source_run_id).limit(1)):
                 raise ValueError('Повтор для этого запуска уже создан')
             rows = (await s.execute(self._retry_targets(source_run_id).order_by(CollectionRunTargetRecord.position)
@@ -279,10 +279,12 @@ class RunRepository:
             await s.flush()
             return _run(record)
 
-    async def _locked_run(self, session, lease: RunLease):
+    async def _locked_run(self, session, lease: RunLease, *, allow_stopping=False):
         record = await session.get(CollectionRunRecord, lease.run_id, with_for_update=True)
         if record is None or record.status not in ACTIVE or record.worker_id != lease.owner_token:
             raise LeaseLost(f'Владение запуском {lease.run_id} потеряно')
+        if record.status == 'stopping' and not allow_stopping:
+            raise StopRequested()
         record.heartbeat_at = self._clock()
         return record
 
@@ -302,25 +304,28 @@ class RunRepository:
         # Updating target, counters and heartbeat together avoids extra round trips.
         row = (await session.execute(text("""
             WITH owned AS MATERIALIZED (
-                SELECT id FROM collection_runs WHERE id=:run_id AND worker_id=:owner
-                  AND status IN ('running','waiting_for_user') FOR UPDATE
+                SELECT id, status FROM collection_runs WHERE id=:run_id AND worker_id=:owner
+                  AND status IN ('running','waiting_for_user','stopping') FOR UPDATE
             ), changed AS (
                 UPDATE collection_run_targets SET status=:status
                 WHERE run_id=(SELECT id FROM owned) AND variant_id=:variant_id AND status='pending'
+                  AND (SELECT status FROM owned)<>'stopping'
                 RETURNING variant_id
             ), progress AS (
                 UPDATE collection_runs SET heartbeat_at=now(),
                   success_count=success_count+CASE WHEN :status='succeeded' THEN (SELECT count(*) FROM changed) ELSE 0 END,
                   failure_count=failure_count+CASE WHEN :status='failed' THEN (SELECT count(*) FROM changed) ELSE 0 END
-                WHERE id=(SELECT id FROM owned) RETURNING id
+                WHERE id=(SELECT id FROM owned) AND (SELECT status FROM owned)<>'stopping' RETURNING id
             )
-            SELECT EXISTS(SELECT 1 FROM owned) AS owned,
+            SELECT (SELECT status FROM owned) AS run_status, EXISTS(SELECT 1 FROM owned) AS owned,
                    EXISTS(SELECT 1 FROM changed) AS changed,
                    EXISTS(SELECT 1 FROM collection_run_targets WHERE run_id=:run_id AND variant_id=:variant_id) AS target_exists
         """), {'run_id': lease.run_id, 'owner': lease.owner_token, 'variant_id': variant_id,
                 'status': status})).one()
         if not row.owned:
             raise LeaseLost(f'Владение запуском {lease.run_id} потеряно')
+        if row.run_status == 'stopping':
+            raise StopRequested()
         if not row.target_exists:
             raise ValueError('Карточка не входит в запуск')
         if row.changed and error is not None:
@@ -350,7 +355,10 @@ class RunRepository:
     async def touch_run(self, lease):
         try:
             async with self._database.session() as s, s.begin():
-                await self._locked_run(s, lease)
+                record = await self._locked_run(s, lease, allow_stopping=True)
+                stopping = record.status == 'stopping'
+            if stopping:
+                raise StopRequested()
             return True
         except LeaseLost:
             return False
@@ -377,6 +385,28 @@ class RunRepository:
                 self._finish(record, 'failed')
             return len(rows)
 
+    async def stop_run(self, run_id):
+        async with self._database.session() as s, s.begin():
+            record = await s.get(CollectionRunRecord, run_id, with_for_update=True)
+            if record is None:
+                return None
+            if record.status == 'queued' and record.worker_id is None:
+                self._finish(record, 'cancelled')
+            elif record.status in ('running', 'waiting_for_user'):
+                record.status = 'stopping'
+                record.challenge_type = record.challenge_message = None
+            await s.flush()
+            return (await self._run_views(s, [record]))[0]
+
+    async def cancel_run(self, lease):
+        async with self._database.session() as s, s.begin():
+            record = await self._locked_run(s, lease, allow_stopping=True)
+            if record.status != 'stopping':
+                raise ValueError('Остановка не запрошена')
+            self._finish(record, 'cancelled')
+            await s.flush()
+            return _run(record)
+
     async def set_run_waiting(self, lease, challenge_type, message):
         async with self._database.session() as s, s.begin():
             record = await self._locked_run(s, lease)
@@ -396,7 +426,7 @@ class RunRepository:
 
     async def get_owned_status(self, lease):
         async with self._database.session() as s, s.begin():
-            return (await self._locked_run(s, lease)).status
+            return (await self._locked_run(s, lease, allow_stopping=True)).status
 
     async def finish_run(self, lease):
         async with self._database.session() as s, s.begin():
@@ -410,12 +440,12 @@ class RunRepository:
     async def fail_run(self, lease, error):
         async with self._database.session() as s, s.begin():
             await s.execute(_DIAGNOSTIC_LOCK)
-            record = await self._locked_run(s, lease)
+            record = await self._locked_run(s, lease, allow_stopping=True)
             await self._append_error(s, record.id, error, general=True)
             self._finish(record, 'failed')
 
     async def _run_views(self, session, records, *, include_errors=False):
-        ids = [r.id for r in records if r.status in ('failed', 'completed_with_errors')]
+        ids = [r.id for r in records if r.status in ('failed', 'completed_with_errors', 'cancelled')]
         counts = {}
         if ids:
             children = select(CollectionRunRecord.retry_of_run_id).where(CollectionRunRecord.retry_of_run_id.is_not(None))

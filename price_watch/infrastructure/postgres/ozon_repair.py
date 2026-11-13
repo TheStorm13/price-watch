@@ -17,7 +17,7 @@ def merge_ozon_cards(connection, pairs):
         raise ValueError('Нужны непересекающиеся пары source/target')
     connection.execute(_RUN_CREATION_LOCK)
     connection.execute(OZON_MEMBERSHIP_LOCK)
-    if connection.scalar(text("SELECT count(*) FROM collection_runs WHERE status IN ('queued','running','waiting_for_user')")):
+    if connection.scalar(text("SELECT count(*) FROM collection_runs WHERE status IN ('queued','running','waiting_for_user','stopping')")):
         raise ValueError('Дождитесь завершения всех запусков перед исправлением')
     connection.execute(text('SET CONSTRAINTS history_variant_fk DEFERRED'))
     counts = tuple(connection.execute(text('SELECT (SELECT count(*) FROM card_variants), (SELECT count(*) FROM price_history)')).one())

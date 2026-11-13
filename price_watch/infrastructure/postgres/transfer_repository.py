@@ -73,7 +73,7 @@ class TransferRepository:
                 await s.execute(OZON_MEMBERSHIP_LOCK)
             if yandex_members:
                 await s.execute(YANDEX_MEMBERSHIP_LOCK)
-            if await s.scalar(select(CollectionRunRecord.id).where(CollectionRunRecord.status.in_(('queued','running','waiting_for_user'))).limit(1)):
+            if await s.scalar(select(CollectionRunRecord.id).where(CollectionRunRecord.status.in_(('queued','running','waiting_for_user','stopping'))).limit(1)):
                 raise ImportDuringRun('Дождитесь завершения текущего сбора перед импортом')
             existing = (await s.scalars(select(MarketplaceCardRecord).where(tuple_(MarketplaceCardRecord.marketplace, MarketplaceCardRecord.external_id).in_(keys)).with_for_update())).all() if keys else []
             by_key = {(c.marketplace,c.external_id):c for c in existing}

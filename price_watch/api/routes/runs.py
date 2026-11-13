@@ -61,3 +61,11 @@ async def retry_run(run_id: int, runs: RunDep):
     except ValueError as exc:
         raise ApiProblem(409, "retry_not_available", str(exc)) from exc
     return RunResponse.from_domain(run)
+
+
+@router.post("/{run_id}/stop", response_model=RunResponse)
+async def stop_run(run_id: int, runs: RunDep):
+    run = await runs.stop_run(run_id)
+    if run is None:
+        raise ApiProblem(404, "run_not_found", "Запуск не найден")
+    return RunResponse.from_domain(run)

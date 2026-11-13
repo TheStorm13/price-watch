@@ -13,6 +13,9 @@ interface CollectionContextValue {
   isContinuing: boolean
   continueError: string | null
   continueRun: () => void
+  stopRun: () => void
+  isStopping: boolean
+  stopError: string | null
   retryErrors: () => void
   isRetrying: boolean
   retryError: string | null
@@ -45,7 +48,7 @@ export function CollectionProvider({ children }: { children: ReactNode }) {
     if (seenLatestRun.current === null) {
       seenLatestRun.current = latest.id
       const recent = Date.now() - Date.parse(latest.startedAt) < 2 * 60_000
-      if (latest.id > (runId ?? 0) && (recent || ['queued', 'running', 'waiting_for_user'].includes(latest.status))) {
+      if (latest.id > (runId ?? 0) && (recent || ['queued', 'running', 'waiting_for_user', 'stopping'].includes(latest.status))) {
         setRunId(latest.id)
         window.localStorage.setItem(ACTIVE_RUN_KEY, String(latest.id))
       }
@@ -76,6 +79,14 @@ export function CollectionProvider({ children }: { children: ReactNode }) {
     onSuccess: (run) => client.setQueryData(queryKeys.run(run.id), run),
   })
 
+  const stopMutation = useMutation({
+    mutationFn: (id: number) => api.stopRun(id),
+    onSuccess: (run) => {
+      client.setQueryData(queryKeys.run(run.id), run)
+      void client.invalidateQueries({ queryKey: ['recent-runs'] })
+    },
+  })
+
   const retryMutation = useMutation({
     mutationFn: async (id: number) => {
       if (isDesktopMode) await invoke('prepare_collection')
@@ -90,7 +101,7 @@ export function CollectionProvider({ children }: { children: ReactNode }) {
   })
 
   const run = runQuery.data ?? null
-  const isTerminal = run ? ['completed', 'completed_with_errors', 'failed'].includes(run.status) : false
+  const isTerminal = run ? ['completed', 'completed_with_errors', 'failed', 'cancelled'].includes(run.status) : false
 
   useEffect(() => {
     if (!isTerminal || !run) return
@@ -113,21 +124,25 @@ export function CollectionProvider({ children }: { children: ReactNode }) {
 
   const { mutate: startRun, isPending: isStarting, error: startReason } = startMutation
   const { mutate: continueRun, isPending: isContinuing, variables: continuingId, error: continueReason } = continueMutation
+  const { mutate: stopRun, isPending: isStopping, variables: stoppingId, error: stopReason } = stopMutation
   const { mutate: retryRun, isPending: isRetrying, variables: retryingId, error: retryReason } = retryMutation
   const start = useCallback((input?: RunStartInput) => startRun(input), [startRun])
   const resume = useCallback(() => { if (runId !== null && !isContinuing) continueRun(runId) }, [runId, isContinuing, continueRun])
+  const stop = useCallback(() => { if (runId !== null && !isStopping) stopRun(runId) }, [runId, isStopping, stopRun])
   const retry = useCallback(() => { if (runId !== null) retryRun(runId) }, [runId, retryRun])
   const commands = useMemo(() => ({ start, isStarting, startError: startReason?.message ?? null }), [start, isStarting, startReason])
 
-  const collecting = isStarting || !!run && ['queued', 'running', 'waiting_for_user'].includes(run.status)
+  const collecting = isStarting || !!run && ['queued', 'running', 'waiting_for_user', 'stopping'].includes(run.status)
   const actions = useMemo(() => ({ ...commands, collecting }), [commands, collecting])
 
   const value = useMemo<CollectionContextValue>(() => ({
     ...commands, run, continueRun: resume, isContinuing: isContinuing && continuingId === runId,
     continueError: continuingId === runId ? continueReason?.message ?? null : null,
     retryErrors: retry, isRetrying, retryError: retryingId === runId ? retryReason?.message ?? null : null,
+    stopRun: stop, isStopping: run?.status === 'stopping' || isStopping && stoppingId === runId,
+    stopError: stoppingId === runId ? stopReason?.message ?? null : null,
     dismiss,
-  }), [commands, run, resume, isContinuing, continuingId, runId, continueReason, retry, isRetrying, retryingId, retryReason, dismiss])
+  }), [commands, run, resume, isContinuing, continuingId, runId, continueReason, retry, isRetrying, retryingId, retryReason, stop, isStopping, stoppingId, stopReason, dismiss])
 
   return <CollectionCommandsContext.Provider value={commands}><CollectionActionsContext.Provider value={actions}><CollectionContext.Provider value={value}>{children}</CollectionContext.Provider></CollectionActionsContext.Provider></CollectionCommandsContext.Provider>
 }

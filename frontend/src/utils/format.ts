@@ -41,6 +41,8 @@ export const runStatusLabel: Record<RunStatus, string> = {
   queued: 'В очереди',
   running: 'Выполняется',
   waiting_for_user: 'Требуется проверка',
+  stopping: 'Останавливаем…',
+  cancelled: 'Остановлен',
   completed: 'Завершён',
   completed_with_errors: 'Завершён с ошибками',
   failed: 'Ошибка',

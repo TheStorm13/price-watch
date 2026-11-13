@@ -104,3 +104,7 @@ class RunLease:
 
 class LeaseLost(RuntimeError):
     """The run is no longer active or belongs to another execution attempt."""
+
+
+class StopRequested(BaseException):
+    """Owned execution must unwind without recording a target failure or retrying I/O."""

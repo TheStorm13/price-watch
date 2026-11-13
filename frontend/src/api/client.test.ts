@@ -49,6 +49,19 @@ describe('desktop API client', () => {
     }
   })
 
+  it('posts a stop without a body using the configured authenticated API', async () => {
+    vi.stubEnv('VITE_E2E_TEST_MODE', 'false')
+    const fetchMock = vi.fn().mockResolvedValue(new Response('{}'))
+    vi.stubGlobal('fetch', fetchMock)
+    const { api, configureDesktopApi } = await import('./client')
+    configureDesktopApi({ baseUrl: 'http://127.0.0.1:1234', token: 'test' })
+    await api.stopRun(42)
+    expect(fetchMock).toHaveBeenCalledWith('http://127.0.0.1:1234/api/runs/42/stop', expect.objectContaining({
+      method: 'POST', headers: expect.objectContaining({ 'X-Price-Watch-Token': 'test' }),
+    }))
+    expect(fetchMock.mock.calls[0][1].body).toBeUndefined()
+  })
+
   it('loads authenticated binary images with cancellation and resets config revision', async () => {
     vi.stubEnv('VITE_E2E_TEST_MODE', 'false')
     const fetchMock = vi.fn().mockResolvedValue(new Response('png', { headers: { 'Content-Type': 'image/png' } }))

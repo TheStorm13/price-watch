@@ -7,7 +7,7 @@ import { api } from '../../api/client'
 import { queryKeys, useCatalog } from '../../api/queries'
 
 vi.mock('../../api/client', () => ({ isDesktopMode: false, api: {
-  getCatalog: vi.fn(), getRun: vi.fn(), listRuns: vi.fn(), startRun: vi.fn(), retryRun: vi.fn(), continueRun: vi.fn(),
+  getCatalog: vi.fn(), getRun: vi.fn(), listRuns: vi.fn(), startRun: vi.fn(), retryRun: vi.fn(), stopRun: vi.fn(), continueRun: vi.fn(),
 } }))
 function Observer() {
   const state = useCollection()
@@ -35,7 +35,7 @@ it('does not render command consumers for thirty progress updates', async () => 
   expect(renders).toBe(before)
   cleanup();client.clear()
 })
-it.each(['completed', 'completed_with_errors', 'failed'] as const)(
+it.each(['completed', 'completed_with_errors', 'failed', 'cancelled'] as const)(
   'refreshes an active catalog after %s, independently of panel dismissal', async (status) => {
     vi.useFakeTimers()
     localStorage.setItem('price-watch-active-run', '99')
@@ -135,7 +135,7 @@ it('isolates action consumers from counters but updates locks for every run stat
  await act(async()=>{await vi.advanceTimersByTimeAsync(20)})
  expect(screen.getByRole('button')).toBeDisabled()
  const before=renders
- for(const status of ['running','waiting_for_user'] as const) await act(async()=>{
+ for(const status of ['running','waiting_for_user','stopping'] as const) await act(async()=>{
    client.setQueryData(queryKeys.run(99),{...run,status,successCount:2});await vi.advanceTimersByTimeAsync(20)
  })
  expect(renders).toBe(before)
@@ -160,4 +160,43 @@ it('publishes pending and start errors through the action boundary', async () =>
  await waitFor(()=>expect(screen.getByRole('button')).toBeEnabled())
  expect(screen.getByRole('status')).toHaveTextContent('Start failed')
  cleanup();client.clear()
+})
+
+it('restores stopping, retries a failed stop request and retains cancelled until dismissal', async () => {
+  const { fireEvent, waitFor } = await import('@testing-library/react')
+  const run: CollectionRun = { id: 99, status: 'stopping', totalCount: 5, successCount: 1, failureCount: 0,
+    current: null, challenge: null, startedAt: '2026-11-01', finishedAt: null,
+    retryableCount: 0, diagnosticsStatus: 'complete', retryScopeIncomplete: false }
+  localStorage.setItem('price-watch-active-run', '99')
+  vi.mocked(api.getRun).mockResolvedValue(run)
+  vi.mocked(api.listRuns).mockResolvedValue([run])
+  let stop!: (value: CollectionRun) => void
+  vi.mocked(api.stopRun).mockRejectedValueOnce(new Error('Ошибка сети'))
+    .mockImplementationOnce(() => new Promise(resolve => { stop = resolve }))
+  function Controls() {
+    const state = useCollection()
+    const actions = useCollectionActions()
+    return <><button disabled={state.isStopping} onClick={state.stopRun}>Stop</button>
+      <span role="status">{state.stopError}</span><span data-testid="lock">{String(actions.collecting)}</span>
+      <button onClick={state.dismiss}>Close</button><Observer /></>
+  }
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(<QueryClientProvider client={client}><CollectionProvider><Controls /></CollectionProvider></QueryClientProvider>)
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Stop' })).toBeDisabled())
+  expect(screen.getByTestId('lock')).toHaveTextContent('true')
+  await act(async () => { client.setQueryData(queryKeys.run(99), { ...run, status: 'running' }) })
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Stop' })).toBeEnabled())
+  fireEvent.click(screen.getByRole('button', { name: 'Stop' }))
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Ошибка сети'))
+  fireEvent.click(screen.getByRole('button', { name: 'Stop' }))
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Stop' })).toBeDisabled())
+  fireEvent.click(screen.getByRole('button', { name: 'Stop' }))
+  expect(api.stopRun).toHaveBeenCalledTimes(2)
+  await act(async () => stop({ ...run, status: 'cancelled', finishedAt: new Date().toISOString(), retryableCount: 4 }))
+  await waitFor(() => expect(screen.getByTestId('lock')).toHaveTextContent('false'))
+  expect(screen.getByTestId('run')).toHaveTextContent('99')
+  expect(screen.getByRole('status')).toBeEmptyDOMElement()
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+  expect(screen.getByTestId('run')).toHaveTextContent('closed')
+  cleanup(); client.clear()
 })

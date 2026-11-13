@@ -2,7 +2,8 @@
 import asyncio
 import logging
 import traceback
-from contextlib import AsyncExitStack
+import sys
+from contextlib import AsyncExitStack, asynccontextmanager
 from datetime import datetime, timezone
 from marketplace_connector.domain.errors import ProductNotFound, UnsafeBrowserTeardown
 from marketplace_connector.domain.models import Availability, ProductRef, MarketplaceCard
@@ -14,6 +15,35 @@ logger = logging.getLogger(__name__)
 MARKETPLACE_ORDER = ('ozon', 'wildberries', 'yandex-market', 'aliexpress')
 
 
+async def _cleanup(awaitable):
+    """A supervisor cancellation must not interrupt cleanup already in progress."""
+    task = asyncio.ensure_future(awaitable)
+    try:
+        return await asyncio.shield(task)
+    except asyncio.CancelledError:
+        await task
+        raise
+
+
+async def _settle_fetches(tasks):
+    outcomes = await asyncio.gather(*tasks, return_exceptions=True)
+    for outcome in outcomes:
+        if isinstance(outcome, UnsafeBrowserTeardown):
+            raise outcome
+
+
+@asynccontextmanager
+async def _session(manager):
+    await manager.__aenter__()
+    try:
+        yield
+    except BaseException:
+        if not await _cleanup(manager.__aexit__(*sys.exc_info())):
+            raise
+    else:
+        await _cleanup(manager.__aexit__(None, None, None))
+
+
 class CollectionService:
     def __init__(self, repository: RunExecutionStore, connectors):
         self._repository = repository
@@ -22,7 +52,7 @@ class CollectionService:
     async def execute(self, lease, cards):
         if not cards:
             return
-        async with self._connectors.run_session():
+        async with _session(self._connectors.run_session()):
             products = ProductService(self._connectors)
 
             async def fetch(card):
@@ -59,7 +89,7 @@ class CollectionService:
                 finally:
                     for task in tasks:
                         task.cancel()
-                    await asyncio.gather(*tasks, return_exceptions=True)
+                    await _cleanup(_settle_fetches(tasks))
 
             failed_stages = set()
             while cards:
@@ -72,7 +102,7 @@ class CollectionService:
                     await self._repository.set_run_current(lease, group[0])
                     async with AsyncExitStack() as stage:
                         try:
-                            await stage.enter_async_context(self._connectors.get(marketplace).collection_session())
+                            await stage.enter_async_context(_session(self._connectors.get(marketplace).collection_session()))
                         except (LeaseLost, UnsafeBrowserTeardown):
                             raise
                         except Exception as exc:

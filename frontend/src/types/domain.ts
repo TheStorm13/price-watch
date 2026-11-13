@@ -5,6 +5,8 @@ export type RunStatus =
   | 'queued'
   | 'running'
   | 'waiting_for_user'
+  | 'stopping'
+  | 'cancelled'
   | 'completed'
   | 'completed_with_errors'
   | 'failed'

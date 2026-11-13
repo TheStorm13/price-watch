@@ -3,8 +3,7 @@
 ## Goal and acceptance criteria
 
 Пользователь просит останавливать текущий сбор из плашки прогресса. Добавить настоящее
-прекращение работы worker, сохраняя уже полученные цены. Техническое решение ниже
-ожидает согласования; исходный запрос сам по себе не определяет новый lifecycle.
+прекращение работы worker, сохраняя уже полученные цены. Решение согласовано пользователем: «Приступай» (2026-11-13).
 
 | Критерий | Проверка |
 | --- | --- |
@@ -117,15 +116,53 @@ Direct CLI использует общий executor и безопасную от
 ## Implementation and verification plan
 
 - [x] Исследовать UI, API, executor/lease, cleanup, schema и проверки активности; подготовить решение и критерии.
-- [ ] Получить согласование этого lifecycle и спеки перед реализацией.
-- [ ] Через openspec-apply-change добавить миграцию, атомарные stop/finalize, защиту поздних записей, retry cancelled и stopping во все актуальные проверки активности; API tests и disposable PostgreSQL concurrency/migration tests.
-- [ ] Реализовать обработку stop в executor/heartbeat/challenge с ожиданием cleanup и сохранением worker health; проверить отмену HTTP/retry/waiting, queued/claim/finish races, crash recovery и освобождение worker для следующего запуска.
-- [ ] Добавить кнопку/состояния/ошибки в panel/provider/client/mock, обновить все frontend consumers статусов; component tests, lint/typecheck, узкий demo E2E.
+- [x] Получить согласование этого lifecycle и спеки перед реализацией.
+- [x] Через openspec-apply-change добавить миграцию, атомарные stop/finalize, защиту поздних записей, retry cancelled и stopping во все актуальные проверки активности; API tests и disposable PostgreSQL concurrency/migration tests.
+- [x] Реализовать обработку stop в executor/heartbeat/challenge с ожиданием cleanup и сохранением worker health; проверить отмену HTTP/retry/waiting, queued/claim/finish races, crash recovery и освобождение worker для следующего запуска.
+- [x] Добавить кнопку/состояния/ошибки в panel/provider/client/mock, обновить все frontend consumers статусов; component tests, lint/typecheck, узкий demo E2E.
 - [ ] Проверить ordinary/full/single/retry, сохранность истории/настроек и CLI/numeric/raw; обновить затронутые постоянные документы, проверить diff, commit и обновить CodeGraph/Repowise.
 - [ ] После явной приёмки архивировать change и обновить индексы; unrelated backlog/changes не менять.
 
 ## Execution state
 
-Подготовлен план. Код приложения, миграции и данные ещё не менялись; тесты не запускались.
-Следующий шаг — согласование пользователем состояний stopping/cancelled, безопасного
-cleanup и повтора оставшихся целей. Затем автономная реализация по согласованному плану.
+Реализация и проверки завершены; выполняется проверка diff, коммит и синхронизация
+индексов перед пользовательской приёмкой. Согласование: «Приступай» (2026-11-13).
+Архивирование ожидает отдельной явной приёмки.
+
+Реализованы API stop, миграция 0024, owned stopping/cancelled, защита поздних записей,
+retry cancelled, heartbeat во время cleanup и обработка challenge. StopRequested
+наследует BaseException, чтобы штатный запрос остановки не попадал в retry коннекторов
+и ошибки отдельных целей; он обрабатывается общим executor. Cleanup сессий и дочерних
+запросов защищён от повторной отмены supervisor, настоящий UnsafeBrowserTeardown
+не скрывается под cancelled. Frontend сохраняет блокировки до terminal transition,
+показывает ошибки stop и оставляет cancelled до ручного закрытия.
+
+Проверено:
+- `tests.test_stop_collection`: 10 passed на disposable PostgreSQL 18.6:
+  API, queued/claim race, сериализация stop после result, finish-first, поздние writers,
+  сохранность истории/предпочтений, retry untracked, cleanup, HTTP/retry/challenge,
+  teardown errors, stale stopping, следующий worker run, migration 0023→0024.
+- Основной targeted набор Python (stop/service/full refresh/CLI/product retry/application
+  rules): 52 passed до добавления одного дополнительного regression test teardown;
+  финальный модуль stop повторно проверен целиком (10 passed).
+- API/Postgres/reliability/migration regression: 61 passed. Из run_reliability исключён
+  ранее доказанный baseline `test_catalog_keeps_one_snapshot_during_collection_write`
+  (test double принимает один аргумент вместо двух); его source не менялся.
+- Frontend: 160 passed / 38 files; `npm --prefix frontend run lint` (tsc -b) passed.
+- Playwright demo: 5 passed, stop queued/running/waiting и оба scope split refresh;
+  1280×900 и 390×900. Browser plugin not available; использован проектный Playwright.
+  Identity, nonblank, console/page errors, прогресс/блокировки/закрытие и screenshots
+  проверены; live marketplace/native UI этим не доказываются.
+- Screenshots вне repo: `/tmp/price-watch-stopping-waiting.png`,
+  `/tmp/price-watch-stopped-running.png`, остальные `/tmp/price-watch-stop*.png`.
+- Numeric/raw без DATABASE_URL и оба CLI imports проверены tests.test_price_watch_cli;
+  обычная внешняя cancellation и настоящая LeaseLost — существующими service tests.
+- Постоянные документы обновлены: DATA_AND_API, CURRENT_NUANCES,
+  collection-run-execution и desktop-ui-layout specs. OpenSpec strict validation passed.
+- Repowise change risk рассмотрен: structural warnings о размере/сложности существующих
+  panel/provider/repository; новых доказанных функциональных дефектов не установлено.
+  Полный frontend suite и целевые API/DB/executor regression выполнены вместо
+  автоматически предложенного полного repo scan. Общий рефакторинг вне задачи не делался.
+
+Native desktop build/UI и live площадки не запускались: desktop проверяет пользователь.
+Миграция исполнялась только на отдельной одноразовой БД; пользовательские данные не трогались.

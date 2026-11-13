@@ -139,7 +139,7 @@ class CardRepository:
                 return False
             active = (await session.scalar(
                 select(CollectionRunRecord.id).join(CollectionRunTargetRecord, CollectionRunTargetRecord.run_id == CollectionRunRecord.id).where(
-                    CollectionRunRecord.status.in_(("queued", "running", "waiting_for_user")),
+                    CollectionRunRecord.status.in_(("queued", "running", "waiting_for_user", "stopping")),
                     CollectionRunTargetRecord.card_id == card_id,
                 ).limit(1)
             ))

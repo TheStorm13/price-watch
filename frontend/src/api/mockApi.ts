@@ -541,6 +541,10 @@ export const mockApi = {
     if (runs.some((run) => run.retryOfRunId === runId)) throw new Error('Повтор уже создан')
     const retry = await this.startRun({ cardId: targets[0] })
     const next = { ...retry, retryOfRunId: runId, totalCount: targets.length }
+    if (source.status === 'cancelled') {
+      runVariantIds.set(next.id, (runVariantIds.get(runId) ?? []).slice(source.successCount + source.failureCount))
+      runTargetIds.set(next.id, targets)
+    }
     runs = runs.map((run) => run.id === next.id ? next : run.id === runId ? { ...run, retryableCount: 0 } : run)
     return next
   },
@@ -575,7 +579,7 @@ export const mockApi = {
     const index = runs.findIndex((item) => item.id === runId)
     if (index < 0) throw new Error('Запуск не найден')
     const run = runs[index]
-    if (run.finishedAt) return delay({ ...run, errors: includeErrors ? run.errors ?? [] : null }, 80)
+    if (run.finishedAt || run.status === 'stopping') return delay({ ...run, errors: includeErrors ? run.errors ?? [] : null }, 80)
     const elapsed = Date.now() - (runCreatedAt.get(runId) ?? Date.now())
     let next = run
     if (elapsed > 5_000 && !continuedRuns.has(runId)) {
@@ -624,6 +628,23 @@ export const mockApi = {
     next = { ...next, retryableCount: ['failed', 'completed_with_errors'].includes(next.status) ? (retryTargetIds.get(next.id)?.length ?? 0) : 0 }
     runs[index] = next
     return delay({ ...next, errors: includeErrors ? next.errors ?? [] : null }, 80)
+  },
+
+  async stopRun(runId: number): Promise<CollectionRun> {
+    const index = runs.findIndex((item) => item.id === runId)
+    if (index < 0) throw new Error('Запуск не найден')
+    const run = runs[index]
+    if (run.finishedAt || run.status === 'stopping') return delay(run, 80)
+    const pending = (runVariantIds.get(runId) ?? []).slice(run.successCount + run.failureCount)
+      .map(id => variants.find(variant => variant.id === id)?.cardId).filter((id): id is number => id !== undefined)
+    retryTargetIds.set(runId, pending)
+    const next: CollectionRun = { ...run, status: run.status === 'queued' ? 'cancelled' : 'stopping', challenge: null,
+      finishedAt: run.status === 'queued' ? new Date().toISOString() : null, retryableCount: pending.length }
+    runs[index] = next
+    if (next.status === 'stopping') window.setTimeout(() => {
+      runs = runs.map(item => item.id === runId ? { ...next, status: 'cancelled', current: null, finishedAt: new Date().toISOString() } : item)
+    }, 1200)
+    return delay(next, 80)
   },
 
   async continueRun(runId: number) {

@@ -107,7 +107,7 @@ export function useRun(runId: number | null, includeErrors = false) {
     enabled: runId !== null,
     refetchInterval: (query) => {
       const status = query.state.data?.status
-      return status && ['completed', 'completed_with_errors', 'failed'].includes(status) ? false : 1_000
+      return status && ['completed', 'completed_with_errors', 'failed', 'cancelled'].includes(status) ? false : 1_000
     },
   })
 }

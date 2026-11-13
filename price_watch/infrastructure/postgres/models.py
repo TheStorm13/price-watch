@@ -104,7 +104,7 @@ class CollectionRunRecord(Base):
     __tablename__ = "collection_runs"
     __table_args__ = (
         CheckConstraint(
-            "status in ('queued', 'running', 'waiting_for_user', 'completed', 'completed_with_errors', 'failed')",
+            "status in ('queued', 'running', 'waiting_for_user', 'stopping', 'cancelled', 'completed', 'completed_with_errors', 'failed')",
             name="collection_runs_status_check",
         ),
         CheckConstraint(

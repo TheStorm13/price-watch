@@ -2,6 +2,7 @@
 
 import asyncio
 
+from ..domain.models import StopRequested
 from ..ports.runs import RunChallengeStore
 
 
@@ -26,6 +27,8 @@ class DatabaseChallengeHandler:
             status = await self._repository.get_owned_status(self._lease)
             if status == "running":
                 return
+            if status == "stopping":
+                raise StopRequested()
             if status != "waiting_for_user":
                 raise RuntimeError(
                     f"Запуск {self._lease.run_id} больше не ожидает проверку: {status}"

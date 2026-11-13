@@ -154,6 +154,9 @@ export const api = {
       ? mockApi.continueRun(runId)
       : request(`/api/runs/${runId}/continue`, { method: 'POST' }),
 
+  stopRun: (runId: number): Promise<CollectionRun> =>
+    isE2ETestMode ? mockApi.stopRun(runId) : request(`/api/runs/${runId}/stop`, { method: 'POST' }),
+
   retryRun: (runId: number): Promise<CollectionRun> =>
     isE2ETestMode ? mockApi.retryRun(runId) : request(`/api/runs/${runId}/retry`, { method: 'POST' }),
 }
