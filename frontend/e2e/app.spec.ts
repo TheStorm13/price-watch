@@ -332,7 +332,7 @@ test('добавленный товар Маркета поддерживает 
     await expect(page.getByRole('menuitem', { name: 'Обновить цены' })).toBeVisible()
     await page.keyboard.press('Escape')
     await row.click()
-    await expect(page.getByRole('button', { name: 'Обновить цены', exact: true })).toBeEnabled()
+    await expect(page.getByRole('main').getByRole('button', { name: 'Обновить цены', exact: true })).toBeEnabled()
     await page.getByRole('link', { name: 'К товарам' }).click()
   }
   await selectMany(page, 'Маркетплейсы', ['Яндекс Маркет'])
@@ -345,7 +345,7 @@ test('добавленный товар Маркета поддерживает 
     await expect(running).toContainText('Цены обновлены', { timeout: 10000 })
     await running.getByRole('button', { name: 'Закрыть', exact: true }).click()
   }
-  await page.getByRole('button', { name: 'Обновить все цены' }).click()
+  await page.getByRole('complementary', { name: 'Боковая панель' }).getByRole('button', { name: 'Обновить цены', exact: true }).click()
   await expect(running).toContainText('из 6')
 })
 
@@ -667,7 +667,7 @@ test('исключённая карточка обновляется, но не 
   await page.getByRole('menuitem', { name: 'Обновить цены' }).click()
   await expect(page.getByLabel('Состояние обновления цен')).toContainText('0 из 1')
   await page.goto('/cards/1')
-  await expect(page.getByRole('button', { name: 'Обновить цены' })).toBeEnabled()
+  await expect(page.getByRole('main').getByRole('button', { name: 'Обновить цены', exact: true })).toBeEnabled()
 })
 
 test('удаление карточки требует подтверждения', async ({ page }) => {
@@ -688,7 +688,7 @@ test('удаление карточки требует подтверждени�
 
 test('запуск доходит до проверки и продолжается', async ({ page }) => {
   await page.goto('/cards')
-  await page.getByRole('button', { name: 'Обновить все цены' }).click()
+  await page.getByRole('complementary', { name: 'Боковая панель' }).getByRole('button', { name: 'Обновить цены', exact: true }).click()
   await expect(page.getByLabel('Состояние обновления цен')).toBeVisible()
   await expect(page.getByLabel('Состояние обновления цен')).toContainText('0 из 5')
   await expect(page.getByText('Требуется проверка в Chrome')).toBeVisible({ timeout: 8_000 })

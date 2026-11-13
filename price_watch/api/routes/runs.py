@@ -33,7 +33,7 @@ async def get_run(run_id: int, runs: RunDep, include_errors: Annotated[bool, Que
 @router.post("", response_model=RunResponse, status_code=202)
 async def create_run(payload: RunCreate, runs: RunDep):
     try:
-        run = await runs.create_queued_run(payload.card_id)
+        run = await runs.create_queued_run(payload.card_id, discover_all=payload.discover_all)
     except LookupError as exc:
         raise ApiProblem(404, "card_not_found", str(exc)) from exc
     except NoCards as exc:

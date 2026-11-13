@@ -20,7 +20,7 @@ test('Маркет запускает начальный сбор после д�
   expect(runs[0].totalCount).toBe(1)
   expect(runs[0].current.marketplace).toBe('yandex-market')
   await page.getByRole('link', { name: 'Брюки Маркет', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Обновить цены', exact: true })).toBeVisible()
+  await expect(page.getByRole('main').getByRole('button', { name: 'Обновить цены', exact: true })).toBeVisible()
   await expect(page.getByText('Сбор цен пока недоступен: коннектор не подключён')).toHaveCount(0)
   expect(errors).toEqual([])
 })

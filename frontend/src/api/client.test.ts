@@ -33,6 +33,22 @@ describe('desktop API client', () => {
       }),
     )
   })
+  it('sends the selected collection scope in a single request', async () => {
+    vi.stubEnv('VITE_E2E_TEST_MODE', 'false')
+    const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(new Response('{}')))
+    vi.stubGlobal('fetch', fetchMock)
+    const { api, configureDesktopApi } = await import('./client')
+    configureDesktopApi({ baseUrl: 'http://127.0.0.1:1234', token: 'test' })
+    for (const input of [undefined, { cardId: 7 }, { discoverAll: true }, { cardId: 7, discoverAll: true }]) {
+      fetchMock.mockClear()
+      await api.startRun(input)
+      expect(fetchMock).toHaveBeenCalledOnce()
+      expect(fetchMock).toHaveBeenCalledWith('http://127.0.0.1:1234/api/runs', expect.objectContaining({
+        method: 'POST', body: JSON.stringify(input ?? {}),
+      }))
+    }
+  })
+
   it('loads authenticated binary images with cancellation and resets config revision', async () => {
     vi.stubEnv('VITE_E2E_TEST_MODE', 'false')
     const fetchMock = vi.fn().mockResolvedValue(new Response('png', { headers: { 'Content-Type': 'image/png' } }))

@@ -486,3 +486,4 @@ class RunResponse(ApiModel):
 
 class RunCreate(ApiModel):
     card_id: int | None = Field(default=None, ge=1)
+    discover_all: bool = Field(default=False, strict=True)

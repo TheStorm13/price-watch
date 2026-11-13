@@ -253,3 +253,8 @@ export interface CatalogSnapshot {
   groups: ProductGroup[]
   deals: Deal[]
 }
+
+export interface RunStartInput {
+  cardId?: number
+  discoverAll?: boolean
+}

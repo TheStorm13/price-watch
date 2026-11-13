@@ -2,10 +2,11 @@ import { Button } from '@/components/ui/button'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { useEffect, useMemo, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
-import { BarChart3, FolderPlus, Globe2, Plus, RefreshCw, Settings2 } from 'lucide-react'
+import { BarChart3, FolderPlus, Globe2, Plus, Settings2 } from 'lucide-react'
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { apiModeLabel, isDesktopMode } from '../../api/client'
 import { useCatalog } from '../../api/queries'
+import { PriceRefreshButton } from '../../features/collection/PriceRefreshButton'
 import { ActiveCollectionPanel } from '../../features/collection/ActiveCollectionPanel'
 import { useCollectionActions } from '../../features/collection/CollectionProvider'
 import { BackgroundSettings } from '../../features/background/BackgroundSettings'
@@ -75,7 +76,7 @@ export function AppShell() {
           <div className="brand catalog-sidebar__brand"><BarChart3 aria-hidden="true" /><span>Price watch</span></div>
           <div className="catalog-sidebar__scroll">
             <div className="catalog-sidebar__primary">
-              <Button className="justify-start" disabled={collecting} onClick={() => start()}><RefreshCw data-icon="inline-start" />Обновить все цены</Button>
+              <PriceRefreshButton collecting={collecting} start={start} />
               <Button className="justify-start" variant="outline" onClick={actions.openAdd}><Plus data-icon="inline-start" />Добавить товар</Button>
               {startError ? <Alert variant="destructive"><AlertDescription>{startError}</AlertDescription></Alert> : null}
               <Button className="justify-start" variant="outline" onClick={() => setCreatingGroup(true)}><FolderPlus data-icon="inline-start" />Создать группу</Button>
@@ -91,7 +92,6 @@ export function AppShell() {
                 <section className="settings-block" aria-labelledby="settings-updates">
                   <h2 id="settings-updates">Обновление цен</h2>
                   <p>Изменение периодичности — пока не реализовано.</p>
-                  <p>Обновление цен всех вариантов — пока не реализовано.</p>
                   {isDesktopMode ? <BackgroundSettings /> : <p>Фоновое обновление и автозапуск доступны в desktop-приложении. {apiModeLabel}</p>}
                 </section>
                 <section className="settings-block" aria-labelledby="settings-relative">

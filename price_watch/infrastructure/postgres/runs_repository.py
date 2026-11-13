@@ -198,11 +198,12 @@ class RunRepository:
         return await self._create_run(session, await self._select_targets(session, card_id, discover_all=True),
                                       card_id=card_id, discover_all=True)
 
-    async def create_queued_run(self, card_id=None):
+    async def create_queued_run(self, card_id=None, *, discover_all=False):
         async with self._database.session() as s, s.begin():
             await s.execute(_RUN_CREATION_LOCK)
             await s.execute(_DIAGNOSTIC_CREATION_LOCK)
-            return await self._create_run(s, await self._select_targets(s, card_id), card_id=card_id, full=card_id is None)
+            return await self._create_run(s, await self._select_targets(s, card_id, discover_all=discover_all),
+                                          card_id=card_id, full=card_id is None, discover_all=discover_all)
 
     async def start_direct_run(self, card_id=None):
         await self.fail_stale_runs()

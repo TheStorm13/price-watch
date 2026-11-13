@@ -46,7 +46,7 @@ it('disables Chrome and refresh while collection is waiting for the user', () =>
   state.run = { status: 'waiting_for_user' }
   renderShell()
   expect(screen.getByRole('button', { name: 'Открыть Chrome' })).toBeDisabled()
-  expect(screen.getByRole('button', { name: 'Обновить все цены' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Обновить цены' })).toBeDisabled()
   expect(screen.getAllByTestId('progress')).toHaveLength(1)
 })
 
@@ -70,7 +70,7 @@ it('signals native readiness only after the product screen has committed', () =>
 
 it('prioritizes refresh before add while preserving their labels', () => {
   renderShell()
-  const refresh = screen.getByRole('button', { name: 'Обновить все цены' })
+  const refresh = screen.getByRole('button', { name: 'Обновить цены' })
   const add = screen.getByRole('button', { name: 'Добавить товар' })
   expect(refresh.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   expect(refresh).toHaveAttribute('data-variant', 'default')

@@ -3,13 +3,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { invoke } from '@tauri-apps/api/core'
 import { api, isDesktopMode } from '../../api/client'
 import { queryKeys, useRun } from '../../api/queries'
-import type { CollectionRun } from '../../types/domain'
+import type { CollectionRun, RunStartInput } from '../../types/domain'
 
 interface CollectionContextValue {
   run: CollectionRun | null
   isStarting: boolean
   startError: string | null
-  start: (cardId?: number) => void
+  start: (input?: RunStartInput) => void
   isContinuing: boolean
   continueError: string | null
   continueRun: () => void
@@ -59,9 +59,9 @@ export function CollectionProvider({ children }: { children: ReactNode }) {
   }, [recentRuns.data, runId])
 
   const startMutation = useMutation({
-    mutationFn: async (cardId?: number) => {
+    mutationFn: async (input?: RunStartInput) => {
       if (isDesktopMode) await invoke('prepare_collection')
-      return api.startRun(cardId)
+      return api.startRun(input)
     },
     onSuccess: (run) => {
       setRunId(run.id)
@@ -114,7 +114,7 @@ export function CollectionProvider({ children }: { children: ReactNode }) {
   const { mutate: startRun, isPending: isStarting, error: startReason } = startMutation
   const { mutate: continueRun, isPending: isContinuing, variables: continuingId, error: continueReason } = continueMutation
   const { mutate: retryRun, isPending: isRetrying, variables: retryingId, error: retryReason } = retryMutation
-  const start = useCallback((cardId?: number) => startRun(cardId), [startRun])
+  const start = useCallback((input?: RunStartInput) => startRun(input), [startRun])
   const resume = useCallback(() => { if (runId !== null && !isContinuing) continueRun(runId) }, [runId, isContinuing, continueRun])
   const retry = useCallback(() => { if (runId !== null) retryRun(runId) }, [runId, retryRun])
   const commands = useMemo(() => ({ start, isStarting, startError: startReason?.message ?? null }), [start, isStarting, startReason])

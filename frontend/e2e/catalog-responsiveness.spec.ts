@@ -45,7 +45,7 @@ test('collection counters preserve an open group draft and focus',async({page})=
  await expect(dialog).toContainText('Выбрано: 1000')
  await dialog.getByRole('button',{name:'Отмена',exact:true}).click()
  await expect(page.getByRole('button',{name:'Изменить группу Тестовая группа 1',exact:true})).toBeFocused()
- await expect(page.getByRole('button',{name:'Обновить все цены',exact:true})).toBeDisabled()
+ await expect(page.getByRole('button',{name:'Обновить цены',exact:true})).toBeDisabled()
 })
 
 test('an immediate click while search is deferred returns to the displayed catalog context',async({page})=>{
@@ -126,7 +126,7 @@ for (const count of [100, 5000]) for (const view of ['list', 'grid']) test(`coll
     ;(window as any).__progressTimer = setInterval(() => fixture.progress(++completed % 90), 75)
   })
   await expect(page.getByRole('complementary', { name: 'Состояние обновления цен' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Обновить все цены', exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Обновить цены', exact: true })).toBeDisabled()
   // Let selection/layout observers settle, then count only origin reads. Row
   // measurement remains enabled and is intentionally excluded from this count.
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))

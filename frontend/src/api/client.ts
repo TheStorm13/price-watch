@@ -2,6 +2,7 @@ export type ThumbnailProfile = 'list' | 'tile' | 'detail'
 import { thumbnailConfig } from './thumbnailConfig'
 import { mockApi } from './mockApi'
 import type {
+  RunStartInput,
   ApiErrorPayload,
   CatalogSnapshot,
   CardHistoryResponse,
@@ -137,12 +138,12 @@ export const api = {
   listRuns: (): Promise<CollectionRun[]> =>
     isE2ETestMode ? mockApi.listRuns() : request('/api/runs?page=1&pageSize=50'),
 
-  startRun: (cardId?: number): Promise<CollectionRun> =>
+  startRun: (input?: RunStartInput): Promise<CollectionRun> =>
     isE2ETestMode
-      ? mockApi.startRun(cardId)
+      ? mockApi.startRun(input)
       : request('/api/runs', {
           method: 'POST',
-          body: JSON.stringify(cardId === undefined ? {} : { cardId }),
+          body: JSON.stringify(input ?? {}),
         }),
 
   getRun: (runId: number, includeErrors = false): Promise<CollectionRun> =>

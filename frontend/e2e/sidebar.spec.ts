@@ -229,10 +229,10 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1024, height: 768
     await page.setViewportSize(viewport)
     await page.goto('/cards?fixture=catalog')
     const sidebar = page.getByRole('complementary', { name: 'Боковая панель', exact: true })
-    await sidebar.getByRole('button', { name: 'Обновить все цены', exact: true }).click()
+    await sidebar.getByRole('button', { name: 'Обновить цены', exact: true }).click()
     const panel = page.getByRole('complementary', { name: 'Состояние обновления цен', exact: true })
     await expect(panel).toBeVisible()
-    await expect(sidebar.getByRole('button', { name: 'Обновить все цены', exact: true })).toBeDisabled()
+    await expect(sidebar.getByRole('button', { name: 'Обновить цены', exact: true })).toBeDisabled()
 
     async function expectAnchored() {
       const box = await panel.boundingBox()

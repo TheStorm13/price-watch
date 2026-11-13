@@ -107,7 +107,8 @@ class FakeRepository:
         self.card = None
         return True
 
-    async def create_queued_run(self, card_id=None):
+    async def create_queued_run(self, card_id=None, *, discover_all=False):
+        self.last_run_input = (card_id, discover_all)
         if self.no_cards:
             raise NoCards("Нет карточек для сбора")
         return CollectionRun(
@@ -345,6 +346,23 @@ class ApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status_code, 202)
         self.assertEqual(response.json()["status"], "queued")
         self.assertEqual(response.json()["totalCount"], 1)
+
+    async def test_run_scope_is_forwarded_and_requires_a_boolean(self):
+        for payload, expected in [({}, (None, False)), ({"discoverAll": True}, (None, True)),
+                                  ({"cardId": 1}, (1, False)),
+                                  ({"cardId": 1, "discoverAll": True}, (1, True))]:
+            with self.subTest(payload=payload):
+                response = await self.client.post("/api/runs", json=payload)
+                self.assertEqual(response.status_code, 202, response.text)
+                self.assertEqual(self.repository.last_run_input, expected)
+        for value in [None, 0, 1, "true", "false", [], {}]:
+            with self.subTest(value=value):
+                response = await self.client.post("/api/runs", json={"discoverAll": value})
+                self.assertEqual(response.status_code, 422, response.text)
+        self.repository.no_cards = True
+        response = await self.client.post("/api/runs", json={"discoverAll": True})
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()["error"]["code"], "no_cards")
 
     async def test_empty_collection_returns_conflict(self):
         self.repository.no_cards = True

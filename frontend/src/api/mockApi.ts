@@ -7,6 +7,7 @@ import { mockAssessment, validatePurchaseMoney } from './mockPurchase'
 import type { PurchaseSettings, PurchaseSettingsInput } from '../types/domain'
 import { priceMetrics } from './mockPriceMetrics'
 import type {
+  RunStartInput,
   CardHistoryResponse,
   CollectionRun,
   CreateCardInput,
@@ -470,7 +471,7 @@ export const mockApi = {
       currentPrice:null,currentAvailability:null,lastObservedAt:null,updatedAt:null }
     variants.push(variant)
     card.primaryVariantId ??= variant.id
-    await mockApi.startRun(card.id, true)
+    await mockApi.startRun({ cardId: card.id, discoverAll: true })
     return delay(cardView(card))
   },
 
@@ -538,13 +539,13 @@ export const mockApi = {
     const targets = retryTargetIds.get(runId) ?? []
     if (!source || targets.length === 0) throw new Error('Нет карточек для повтора')
     if (runs.some((run) => run.retryOfRunId === runId)) throw new Error('Повтор уже создан')
-    const retry = await this.startRun(targets[0])
+    const retry = await this.startRun({ cardId: targets[0] })
     const next = { ...retry, retryOfRunId: runId, totalCount: targets.length }
     runs = runs.map((run) => run.id === next.id ? next : run.id === runId ? { ...run, retryableCount: 0 } : run)
     return next
   },
 
-  async startRun(cardId?: number, discoverAll = false) {
+  async startRun({ cardId, discoverAll = false }: RunStartInput = {}) {
     const selected = cardId ? cards.filter((card) => card.id === cardId) : cards
     if (!selected.length) throw new Error(cardId ? 'Карточка не найдена' : 'Нет карточек для сбора')
     const selectedVariants = variants.filter((v) => selected.some((c) => c.id === v.cardId && (discoverAll || c.primaryVariantId === v.id || v.trackingEnabled)))
