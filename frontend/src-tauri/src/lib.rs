@@ -17,6 +17,8 @@ use tauri::{Emitter, Manager};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_dialog::DialogExt;
 
+#[cfg(target_os = "linux")]
+mod linux_startup;
 mod native_services;
 mod window_visibility;
 use window_visibility::WindowVisibility;
@@ -1035,6 +1037,8 @@ fn set_background_enabled(
     state: tauri::State<'_, Arc<RuntimeState>>,
     enabled: bool,
 ) -> Result<BackgroundState, String> {
+    #[cfg(target_os = "linux")]
+    migrate_linux_autostart()?;
     if enabled {
         app.autolaunch()
             .enable()
@@ -1045,6 +1049,14 @@ fn set_background_enabled(
             .map_err(|error| format!("Не удалось отключить фоновый режим: {error}"))?;
     }
     get_background_state(app, state)
+}
+
+#[cfg(target_os = "linux")]
+fn migrate_linux_autostart() -> Result<(), String> {
+    // auto-launch uses ~/.config/autostart, including when XDG_CONFIG_HOME is set.
+    let dir = user_base_dir("HOME", "")?.join(".config/autostart");
+    linux_startup::migrate_autostart(&dir)
+        .map_err(|error| format!("Не удалось перенести запись автозапуска: {error}"))
 }
 
 #[tauri::command]
@@ -1126,16 +1138,38 @@ pub fn run() {
     let monitor_join = Arc::new(Mutex::new(None::<JoinHandle<()>>));
     let setup_join = Arc::clone(&monitor_join);
 
-    let app = tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+    let builder =
+        tauri::Builder::default().plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             if !is_background_launch(args) {
                 show_main_window(app);
             }
-        }))
-        .plugin(tauri_plugin_autostart::init(
-            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
-            Some(vec!["--background"]),
-        ))
+        }));
+    #[cfg(target_os = "linux")]
+    let builder = builder.plugin(
+        tauri::plugin::Builder::<_, ()>::new("linux-instance-lock")
+            .setup(|app, _| {
+                // Share the lock between invocations even with different XDG settings.
+                let dir = user_base_dir("HOME", "")?.join(".local/state/price-watch");
+                match linux_startup::lock_instance(&dir).map_err(|error| {
+                    format!("Не удалось заблокировать запуск Price watch: {error}")
+                })? {
+                    Some(lock) => app.manage(lock),
+                    None => {
+                        eprintln!("Price watch уже запущен");
+                        app.cleanup_before_exit();
+                        std::process::exit(0);
+                    }
+                };
+                Ok(())
+            })
+            .build(),
+    );
+    let autostart = tauri_plugin_autostart::Builder::new().args(["--background"]);
+    #[cfg(target_os = "linux")]
+    let autostart = autostart.app_name(linux_startup::AUTOSTART_NAME);
+
+    let app = builder
+        .plugin(autostart.build())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
@@ -1152,6 +1186,10 @@ pub fn run() {
             save_export_file
         ])
         .setup(move |app| {
+            #[cfg(target_os = "linux")]
+            if let Err(error) = migrate_linux_autostart() {
+                eprintln!("{error}");
+            }
             #[cfg(target_os = "linux")]
             app.get_webview_window("main")
                 .ok_or("Не найдено главное окно")?
