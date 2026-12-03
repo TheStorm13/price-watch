@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if (( EUID == 0 )); then
+  echo 'Запустите ./install-aur от обычного пользователя. Скрипт сам вызовет sudo для установки.' >&2
+  exit 1
+fi
+
+CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
+./packaging/build-local-aur.sh
+exec sudo pacman -U "$PWD/release/aur-local/price-watch-bin-latest.pkg.tar.zst"
