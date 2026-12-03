@@ -1,0 +1,29 @@
+{
+  "format_version": 1,
+  "capture_method": "live_profile_file_copy",
+  "json_readable": {
+    "local_state": true,
+    "preferences": true,
+    "secure_preferences": true
+  },
+  "profile_proxy": {
+    "preferences_entry_present": false,
+    "secure_preferences_entry_present": false,
+    "mode": null
+  },
+  "extensions": {
+    "directories_with_readable_manifest": 1,
+    "directories_with_proxy_permission_in_manifest": 0
+  },
+  "sqlite_file_quick_check_without_wal": {
+    "cookies": "ok",
+    "network_cookies": "absent",
+    "history": "ok",
+    "login_data": "ok",
+    "web_data": "ok"
+  },
+  "sensitive_storage_present": {
+    "local_storage": true,
+    "browser_log": true
+  }
+}
