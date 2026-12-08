@@ -1,9 +1,12 @@
+import { ActionNoticeProvider } from '@/components/ui/action-notices'
 import { useState } from 'react'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render as renderView, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { TrackedCardView, TrackedVariant } from '../../types/domain'
 import { CardDrawer } from './AddCardDrawer'
+
+const render = (ui: Parameters<typeof renderView>[0]) => renderView(ui, { wrapper: ActionNoticeProvider })
 
 const card: TrackedCardView = { id:1, marketplace:'wildberries',externalId:'123',primaryVariantId:10,title:'Товар',url:'https://www.wildberries.ru/catalog/123/detail.aspx?size=100',tags:['кухня'],imageUrl:null,dealsEnabled:true,currentPrice:null,currentAvailability:null,lastObservedAt:null,createdAt:'2026-11-01',updatedAt:'2026-11-01' }
 const variants: TrackedVariant[] = [{ id:10,quantity: 1, trackingEnabled: false, isTracked: false, cardId:1,externalId:'123:100',title:'Размер M',options:{Размер:'M'},url:card.url,currentPrice:null,currentAvailability:null,lastObservedAt:null,updatedAt:null }]
@@ -44,7 +47,7 @@ it('keeps the draft after a server error and retries without losing input', asyn
   await user.clear(screen.getByLabelText('Название (необязательно)'))
   await user.type(screen.getByLabelText('Название (необязательно)'),'Новое имя')
   await user.click(screen.getByRole('button',{name:'Сохранить'}))
-  expect(screen.getByRole('alert')).toHaveTextContent('Сервис недоступен')
+  expect(await screen.findByText('Сервис недоступен')).toBeVisible()
   expect(screen.getByLabelText('Название (необязательно)')).toHaveValue('Новое имя')
   await user.click(screen.getByRole('button',{name:'Сохранить'}))
   expect(save).toHaveBeenCalledTimes(2)

@@ -1,3 +1,4 @@
+import { ActionNoticeProvider } from '@/components/ui/action-notices'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { cleanup, render as renderView, screen } from '@testing-library/react'
@@ -32,7 +33,7 @@ vi.mock('./VariantPriceChart', () => ({ VariantPriceChart: () => <div>Графи
 afterEach(() => { cleanup(); vi.clearAllMocks(); Object.assign(state, { chartError: false, historyError: false, historyLoading: false, chartLoading: false, primaryVariantId: 1, variantStatistics: false, periodStatistics: false }) })
 function render(ui: ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return renderView(ui, { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> })
+  return renderView(ui, { wrapper: ({ children }) => <QueryClientProvider client={client}><ActionNoticeProvider>{children}</ActionNoticeProvider></QueryClientProvider> })
 }
 function view() { return render(<MemoryRouter initialEntries={['/cards/1']}><Routes><Route path="/cards/:cardId" element={<CardDetailsPage />} /></Routes></MemoryRouter>) }
 it('keeps the card and measurements visible when chart fails', () => {

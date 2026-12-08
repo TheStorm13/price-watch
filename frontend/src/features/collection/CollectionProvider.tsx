@@ -1,3 +1,4 @@
+import { useActionNotice } from '@/components/ui/action-notices'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { invoke } from '@tauri-apps/api/core'
@@ -8,21 +9,17 @@ import type { CollectionRun, RunStartInput } from '../../types/domain'
 interface CollectionContextValue {
   run: CollectionRun | null
   isStarting: boolean
-  startError: string | null
   start: (input?: RunStartInput) => void
   isContinuing: boolean
-  continueError: string | null
   continueRun: () => void
   stopRun: () => void
   isStopping: boolean
-  stopError: string | null
   retryErrors: () => void
   isRetrying: boolean
-  retryError: string | null
   dismiss: () => void
 }
 
-type CollectionCommands = Pick<CollectionContextValue, 'start' | 'isStarting' | 'startError'>
+type CollectionCommands = Pick<CollectionContextValue, 'start' | 'isStarting'>
 type CollectionActions = CollectionCommands & { collecting: boolean }
 const CollectionActionsContext = createContext<CollectionActions | null>(null)
 const CollectionCommandsContext = createContext<CollectionCommands | null>(null)
@@ -36,6 +33,7 @@ function initialRunId() {
 }
 
 export function CollectionProvider({ children }: { children: ReactNode }) {
+  const publishNotice = useActionNotice()
   const client = useQueryClient()
   const [runId, setRunId] = useState<number | null>(initialRunId)
   const seenLatestRun = useRef<number | null>(null)
@@ -61,7 +59,12 @@ export function CollectionProvider({ children }: { children: ReactNode }) {
     }
   }, [recentRuns.data, runId])
 
+  const onCommandError = (error: unknown) => {
+    publishNotice('error', error instanceof Error ? error.message : String(error))
+  }
+
   const startMutation = useMutation({
+    onError: onCommandError,
     mutationFn: async (input?: RunStartInput) => {
       if (isDesktopMode) await invoke('prepare_collection')
       return api.startRun(input)
@@ -75,11 +78,13 @@ export function CollectionProvider({ children }: { children: ReactNode }) {
   })
 
   const continueMutation = useMutation({
+    onError: onCommandError,
     mutationFn: (id: number) => api.continueRun(id),
     onSuccess: (run) => client.setQueryData(queryKeys.run(run.id), run),
   })
 
   const stopMutation = useMutation({
+    onError: onCommandError,
     mutationFn: (id: number) => api.stopRun(id),
     onSuccess: (run) => {
       client.setQueryData(queryKeys.run(run.id), run)
@@ -88,6 +93,7 @@ export function CollectionProvider({ children }: { children: ReactNode }) {
   })
 
   const retryMutation = useMutation({
+    onError: onCommandError,
     mutationFn: async (id: number) => {
       if (isDesktopMode) await invoke('prepare_collection')
       return api.retryRun(id)
@@ -122,27 +128,25 @@ export function CollectionProvider({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(timeout)
   }, [dismiss, run?.id, run?.status])
 
-  const { mutate: startRun, isPending: isStarting, error: startReason } = startMutation
-  const { mutate: continueRun, isPending: isContinuing, variables: continuingId, error: continueReason } = continueMutation
-  const { mutate: stopRun, isPending: isStopping, variables: stoppingId, error: stopReason } = stopMutation
-  const { mutate: retryRun, isPending: isRetrying, variables: retryingId, error: retryReason } = retryMutation
+  const { mutate: startRun, isPending: isStarting } = startMutation
+  const { mutate: continueRun, isPending: isContinuing, variables: continuingId } = continueMutation
+  const { mutate: stopRun, isPending: isStopping, variables: stoppingId } = stopMutation
+  const { mutate: retryRun, isPending: isRetrying } = retryMutation
   const start = useCallback((input?: RunStartInput) => startRun(input), [startRun])
   const resume = useCallback(() => { if (runId !== null && !isContinuing) continueRun(runId) }, [runId, isContinuing, continueRun])
   const stop = useCallback(() => { if (runId !== null && !isStopping) stopRun(runId) }, [runId, isStopping, stopRun])
   const retry = useCallback(() => { if (runId !== null) retryRun(runId) }, [runId, retryRun])
-  const commands = useMemo(() => ({ start, isStarting, startError: startReason?.message ?? null }), [start, isStarting, startReason])
+  const commands = useMemo(() => ({ start, isStarting }), [start, isStarting])
 
   const collecting = isStarting || !!run && ['queued', 'running', 'waiting_for_user', 'stopping'].includes(run.status)
   const actions = useMemo(() => ({ ...commands, collecting }), [commands, collecting])
 
   const value = useMemo<CollectionContextValue>(() => ({
     ...commands, run, continueRun: resume, isContinuing: isContinuing && continuingId === runId,
-    continueError: continuingId === runId ? continueReason?.message ?? null : null,
-    retryErrors: retry, isRetrying, retryError: retryingId === runId ? retryReason?.message ?? null : null,
+    retryErrors: retry, isRetrying,
     stopRun: stop, isStopping: run?.status === 'stopping' || isStopping && stoppingId === runId,
-    stopError: stoppingId === runId ? stopReason?.message ?? null : null,
     dismiss,
-  }), [commands, run, resume, isContinuing, continuingId, runId, continueReason, retry, isRetrying, retryingId, retryReason, stop, isStopping, stoppingId, stopReason, dismiss])
+  }), [commands, run, resume, isContinuing, continuingId, runId, retry, isRetrying, stop, isStopping, stoppingId, dismiss])
 
   return <CollectionCommandsContext.Provider value={commands}><CollectionActionsContext.Provider value={actions}><CollectionContext.Provider value={value}>{children}</CollectionContext.Provider></CollectionActionsContext.Provider></CollectionCommandsContext.Provider>
 }

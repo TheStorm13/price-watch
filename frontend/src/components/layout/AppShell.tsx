@@ -1,3 +1,4 @@
+import { useActionNotice } from '@/components/ui/action-notices'
 import { Button } from '@/components/ui/button'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { useEffect, useMemo, useState } from 'react'
@@ -23,11 +24,12 @@ import { CatalogActionsContext } from './catalogActions'
 import { useCatalogPreferences } from '../../features/cards/useCatalogPreferences'
 
 export function AppShell() {
+  const publishNotice = useActionNotice()
   const location = useLocation()
   const navigate = useNavigate()
   const { restoreTo, savedSearch, rememberSearch } = useCatalogPreferences()
   const catalog = useCatalog()
-  const { collecting, start, startError } = useCollectionActions()
+  const { collecting, start } = useCollectionActions()
   const { serviceError, retryServices } = useDesktopRuntime()
   useEffect(() => {
     if (isDesktopMode && !serviceError && !restoreTo) {
@@ -36,12 +38,10 @@ export function AppShell() {
       void invoke('frontend_ready', { failed: false }).catch(() => { void retryServices() })
     }
   }, [serviceError, retryServices, restoreTo])
-  const [browserError, setBrowserError] = useState<string | null>(null)
   const [openingBrowser, setOpeningBrowser] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [adding, setAdding] = useState(false)
   const [creatingGroup, setCreatingGroup] = useState(false)
-  const [transferStatus, setTransferStatus] = useState<{ message: string; kind: 'success' | 'error' } | null>(null)
   const actions = useMemo(() => ({ openAdd: () => setAdding(true) }), [])
   const requestedReturn: unknown = location.state?.returnTo
   const catalogSearch = location.pathname === '/cards' ? location.search
@@ -50,12 +50,11 @@ export function AppShell() {
   const tags = useMemo(() => catalogTags(catalog.data?.cards ?? []), [catalog.data?.cards])
 
   async function openBrowser() {
-    setBrowserError(null)
     setOpeningBrowser(true)
     try {
       await invoke('open_store_browser')
     } catch (error) {
-      setBrowserError(String(error))
+      publishNotice('error', `Не удалось открыть Chrome: ${String(error)}`)
     } finally {
       setOpeningBrowser(false)
     }
@@ -78,7 +77,6 @@ export function AppShell() {
             <div className="catalog-sidebar__primary">
               <PriceRefreshButton collecting={collecting} start={start} />
               <Button className="justify-start" variant="outline" onClick={actions.openAdd}><Plus data-icon="inline-start" />Добавить товар</Button>
-              {startError ? <Alert variant="destructive"><AlertDescription>{startError}</AlertDescription></Alert> : null}
               <Button className="justify-start" variant="outline" onClick={() => setCreatingGroup(true)}><FolderPlus data-icon="inline-start" />Создать группу</Button>
             </div>
             <div className="catalog-sidebar__filters"><CatalogFilters tags={tags} params={params} onChange={changeFilters} /></div>
@@ -98,7 +96,7 @@ export function AppShell() {
                   <h2 id="settings-relative">Условия покупки</h2>
                   <PurchaseSettingsPanel />
                 </section>
-                <ImportExportControls onStatus={(message, kind) => { setTransferStatus({ message, kind }); if (kind === 'success') setSettingsOpen(false) }} />
+                <ImportExportControls onSuccess={() => setSettingsOpen(false)} />
               </DialogContent>
             </Dialog>
           </div>
@@ -106,8 +104,6 @@ export function AppShell() {
         <div className="catalog-sidebar__workspace">
           <main className="main-content">
             {serviceError ? <Alert variant="destructive" className="m-4"><AlertDescription><span>Фоновые службы: {serviceError}</span><Button variant="ghost" type="button" onClick={() => void retryServices()}>Повторить запуск</Button></AlertDescription></Alert> : null}
-            {browserError ? <Alert variant="destructive"><AlertDescription>Не удалось открыть Chrome: {browserError}</AlertDescription></Alert> : null}
-            {transferStatus ? <Alert variant={transferStatus.kind === 'error' ? 'destructive' : 'default'} role={transferStatus.kind === 'error' ? 'alert' : 'status'}><AlertDescription>{transferStatus.message}</AlertDescription></Alert> : null}
             <TargetNotificationObserver />
             <Outlet />
           </main>

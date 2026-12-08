@@ -1,10 +1,10 @@
+import { useActionNotice } from '@/components/ui/action-notices'
 import { restoreFocus } from '@/lib/focus'
 import { Eye, EyeOff, LoaderCircle, MoreVertical, RefreshCw, Trash2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Button } from '../ui/button'
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator } from '../ui/dropdown-menu'
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from '../ui/alert-dialog'
-import { Alert, AlertDescription } from '../ui/alert'
 
 interface CardActionsMenuProps {
   cardTitle: string
@@ -17,20 +17,20 @@ interface CardActionsMenuProps {
 }
 
 export function CardActionsMenu({ cardTitle, dealsEnabled, onToggle, onDelete, onRefresh, refreshDisabled = false, bordered = false }: CardActionsMenuProps) {
+  const publishNotice = useActionNotice()
   const [open, setOpen] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<string | null>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
 
   async function toggleTracking() {
     setPending(true)
-    setError(null)
     try {
       await onToggle()
       setOpen(false)
     } catch {
-      setError('Не удалось изменить состояние')
+      setOpen(false)
+      publishNotice('error', 'Не удалось изменить состояние')
     } finally {
       setPending(false)
     }
@@ -38,12 +38,11 @@ export function CardActionsMenu({ cardTitle, dealsEnabled, onToggle, onDelete, o
 
   async function deleteCard() {
     setPending(true)
-    setError(null)
     try {
       await onDelete()
       setConfirming(false)
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Не удалось удалить карточку')
+      publishNotice('error', reason instanceof Error ? reason.message : 'Не удалось удалить карточку')
     } finally {
       setPending(false)
     }
@@ -53,7 +52,7 @@ export function CardActionsMenu({ cardTitle, dealsEnabled, onToggle, onDelete, o
   return <div className="card-actions-menu" onClick={(event) => event.stopPropagation()}>
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
-        <Button ref={triggerRef} variant={bordered ? 'outline' : 'ghost'} size="icon" aria-label={`Действия с карточкой ${cardTitle}`} onClick={() => setError(null)}><MoreVertical /></Button>
+        <Button ref={triggerRef} variant={bordered ? 'outline' : 'ghost'} size="icon" aria-label={`Действия с карточкой ${cardTitle}`}><MoreVertical /></Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent className="w-max max-w-[calc(100vw-16px)] [&_[data-slot=dropdown-menu-item]]:whitespace-nowrap" align="end" aria-label={`Действия с карточкой ${cardTitle}`} onCloseAutoFocus={(event) => { if (confirming) event.preventDefault() }}>
         <DropdownMenuGroup>
@@ -64,9 +63,8 @@ export function CardActionsMenu({ cardTitle, dealsEnabled, onToggle, onDelete, o
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
-          <DropdownMenuItem variant="destructive" disabled={pending} onSelect={() => { setError(null); setConfirming(true) }}><Trash2 />Удалить карточку</DropdownMenuItem>
+          <DropdownMenuItem variant="destructive" disabled={pending} onSelect={() => setConfirming(true)}><Trash2 />Удалить карточку</DropdownMenuItem>
         </DropdownMenuGroup>
-        {error ? <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert> : null}
       </DropdownMenuContent>
     </DropdownMenu>
     <AlertDialog open={confirming} onOpenChange={(next) => { if (!pending) setConfirming(next) }}>
@@ -75,7 +73,6 @@ export function CardActionsMenu({ cardTitle, dealsEnabled, onToggle, onDelete, o
           <AlertDialogTitle>Удалить карточку?</AlertDialogTitle>
           <AlertDialogDescription>Товар «{cardTitle}» и вся история цен будут удалены безвозвратно.</AlertDialogDescription>
         </AlertDialogHeader>
-        {error ? <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert> : null}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={pending}>Отмена</AlertDialogCancel>
           <AlertDialogAction variant="destructive" disabled={pending} onClick={(event) => { event.preventDefault(); void deleteCard() }}>

@@ -2,7 +2,6 @@ import { marketplaceLabel } from '../../utils/format'
 import { cn } from '@/lib/utils'
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
-import { Alert, AlertDescription } from '@/components/ui/alert'
 import { AlertCircle, Check, LoaderCircle, Square, X } from 'lucide-react'
 import { Button } from '../../components/ui/button'
 import { HelpHint } from '@/components/product/HelpHint'
@@ -10,7 +9,7 @@ import { useRun } from '../../api/queries'
 import { useCollection } from './CollectionProvider'
 
 export function ActiveCollectionPanel() {
-  const { run, continueRun, isContinuing, continueError, dismiss, retryErrors, isRetrying, retryError, stopRun, isStopping, stopError } = useCollection()
+  const { run, continueRun, isContinuing, dismiss, retryErrors, isRetrying, stopRun, isStopping } = useCollection()
   const hasErrors = run?.status === 'completed_with_errors' || run?.status === 'failed'
   const details = useRun(hasErrors ? run.id : null, true)
   if (!run) return null
@@ -42,7 +41,6 @@ export function ActiveCollectionPanel() {
           <div className="collection-panel__challenge-actions">
             <Button variant="default" onClick={continueRun} disabled={isContinuing}>{isContinuing ? 'Продолжаем…' : 'Проверка пройдена'}</Button>
           </div>
-          {continueError ? <Alert variant="destructive"><AlertDescription>{continueError}</AlertDescription></Alert> : null}
         </div>
       ) : complete ? (
         <div className="collection-panel__result">
@@ -64,7 +62,6 @@ export function ActiveCollectionPanel() {
           {hasErrors || cancelled ? <>
             {run.retryScopeIncomplete ? <p>Повторятся только известные варианты.</p> : null}
             {run.retryableCount > 0 ? <Button variant="outline" onClick={retryErrors} disabled={isRetrying}>{isRetrying ? 'Повторяем…' : 'Повторить неудавшиеся и оставшиеся'}</Button> : null}
-            {retryError ? <Alert variant="destructive"><AlertDescription>{retryError}</AlertDescription></Alert> : null}
           </> : null}
         </div>
       ) : (
@@ -72,7 +69,6 @@ export function ActiveCollectionPanel() {
           {stopping ? 'Завершаем запросы и закрываем ресурсы сбора…' : run.current ? `Обработка товаров ${marketplaceLabel[run.current.marketplace]}` : 'Обработка товаров'}
         </p>
       )}
-        {!complete && stopError ? <Alert variant="destructive"><AlertDescription>{stopError}</AlertDescription></Alert> : null}
       </CardContent><CardFooter className="flex shrink-0 flex-wrap gap-3 border-t-0 bg-transparent px-0 pt-3 pb-0"><div className="collection-panel__progress-row min-w-0 flex-1">
         <Progress value={progress} aria-label="Прогресс обновления цен" className="flex-1" />
         <span className="shrink-0 whitespace-nowrap">{run.totalCount ? `${run.successCount + run.failureCount} из ${run.totalCount}` : 'Подготовка…'}</span>

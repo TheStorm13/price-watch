@@ -1,9 +1,12 @@
+import { ActionNoticeProvider } from '@/components/ui/action-notices'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render as renderView, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { invoke } from '@tauri-apps/api/core'
 import { AppShell } from './AppShell'
+
+const render = (ui: Parameters<typeof renderView>[0]) => renderView(ui, { wrapper: ActionNoticeProvider })
 
 const state = vi.hoisted(() => ({
   run: null as null | { status: string }, isStarting: false,
@@ -37,7 +40,7 @@ it('uses the actual Chrome command, blocks double launch and reports launch erro
   expect(invoke).toHaveBeenCalledWith('open_store_browser')
   expect(button).toBeDisabled()
   fail(new Error('Chrome недоступен'))
-  expect(await screen.findByRole('alert')).toHaveTextContent('Chrome недоступен')
+  expect(await screen.findByText(/Chrome недоступен/)).toBeVisible()
   await waitFor(() => expect(button).toBeEnabled())
   expect(screen.getByRole('heading', { name: 'Товар' })).toBeInTheDocument()
 })

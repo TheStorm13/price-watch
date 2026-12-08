@@ -1,6 +1,6 @@
+import { useActionNotice } from '@/components/ui/action-notices'
 import { sortVariants } from '../card-details/variantDisplay'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SelectGroup } from '@/components/ui/select'
-import { Alert, AlertDescription } from '@/components/ui/alert'
 import { restoreFocus } from '@/lib/focus'
 import { useRef, useState, type FormEvent } from 'react'
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetFooter } from '@/components/ui/sheet'
@@ -81,7 +81,6 @@ function CardForm({ card, variants = [], onClose, onSave, isPending }: FormProps
   const [tags, setTags] = useState((card?.tags ?? []).join(', '))
   const [errors, setErrors] = useState<Errors>({})
   const submitting = useRef(false)
-  const [saveError, setSaveError] = useState<string | null>(null)
 
   function validate() {
     const next: Errors = {}
@@ -118,6 +117,8 @@ function CardForm({ card, variants = [], onClose, onSave, isPending }: FormProps
     return Object.keys(next).length === 0
   }
 
+  const publishNotice = useActionNotice()
+
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (submitting.current || isPending || !validate()) return
@@ -126,7 +127,6 @@ function CardForm({ card, variants = [], onClose, onSave, isPending }: FormProps
       setErrors((current) => ({ ...current, tags: (error as Error).message }))
       return
     }
-    setSaveError(null)
     submitting.current = true
     try {
       await onSave({
@@ -139,8 +139,9 @@ function CardForm({ card, variants = [], onClose, onSave, isPending }: FormProps
       const field = error && typeof error === 'object' && 'field' in error ? String(error.field) : undefined
       if (field && ['externalId', 'url', 'tags'].includes(field)) {
         setErrors((current) => ({ ...current, [field]: message }))
+      } else {
+        publishNotice('error', message)
       }
-      setSaveError(message)
     } finally {
       submitting.current = false
     }
@@ -211,7 +212,6 @@ function CardForm({ card, variants = [], onClose, onSave, isPending }: FormProps
               {errors.tags ? <FieldError id="tags-hint">{errors.tags}</FieldError> : null}
             </Field>
           </FieldGroup>
-          {saveError ? <Alert variant="destructive" className="mx-4"><AlertDescription>{saveError}</AlertDescription></Alert> : null}
           <SheetFooter className="flex-row justify-end">
             <Button variant="outline" type="button" disabled={isPending} onClick={onClose}>Отмена</Button>
             <Button type="submit" disabled={isPending || !externalId.trim()}>{isPending ? (card ? 'Сохранение…' : 'Добавление…') : (card ? 'Сохранить' : 'Добавить')}</Button>

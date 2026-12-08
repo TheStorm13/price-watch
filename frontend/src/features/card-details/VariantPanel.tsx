@@ -1,6 +1,6 @@
+import { useActionNotice } from '@/components/ui/action-notices'
 import { useState } from 'react'
 import { Star } from 'lucide-react'
-import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -18,8 +18,8 @@ import { UnitPrice } from '../../components/product/UnitPrice'
 import { VariantQuantityField } from './VariantQuantityField'
 
 export function VariantPanel({ card, variants }: { card: TrackedCardView; variants: TrackedVariant[] }) {
+  const publishNotice = useActionNotice()
   const [search, setSearch] = useState('')
-  const [error, setError] = useState<string | null>(null)
   const mutation = useUpdateCard()
   const tracking = useVariantTracking()
   const quantityUpdate = useVariantQuantity()
@@ -27,15 +27,13 @@ export function VariantPanel({ card, variants }: { card: TrackedCardView; varian
   const matches = sortVariants(variants).filter((v) => `${variantLabel(v)} ${v.externalId}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()))
 
   async function makePrimary(id: number) {
-    setError(null)
     try { await mutation.mutateAsync({ cardId: card.id, input: { primaryVariantId: id } }) }
-    catch (caught) { setError(caught instanceof Error ? caught.message : 'Не удалось выбрать главный вариант') }
+    catch (caught) { publishNotice('error', caught instanceof Error ? caught.message : 'Не удалось выбрать главный вариант') }
   }
 
   async function setTracking(enabled: boolean, variantId?: number) {
-    setError(null)
     try { await tracking.mutateAsync({ cardId: card.id, enabled, variantId }) }
-    catch (caught) { setError(caught instanceof Error ? caught.message : 'Не удалось изменить отслеживание') }
+    catch (caught) { publishNotice('error', caught instanceof Error ? caught.message : 'Не удалось изменить отслеживание') }
   }
 
   return <section className="variant-section" aria-label="Варианты товара">
@@ -46,7 +44,6 @@ export function VariantPanel({ card, variants }: { card: TrackedCardView; varian
       <Button variant="outline" size="sm" disabled={busy || variants.every((v) => v.id === card.primaryVariantId || v.trackingEnabled)} onClick={() => void setTracking(true)}>Включить остальные</Button>
       <Button variant="outline" size="sm" disabled={busy || variants.every((v) => v.id === card.primaryVariantId || !v.trackingEnabled)} onClick={() => void setTracking(false)}>Выключить остальные</Button>
     </div>
-    {error ? <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert> : null}
     <div className="variant-table table-surface"><Table>
       <TableHeader><TableRow><TableHead>Вариант</TableHead><TableHead>Цена</TableHead><TableHead>Количество</TableHead><TableHead>Наличие</TableHead><TableHead>Обновлён</TableHead><TableHead>Отслеживание</TableHead><TableHead><span className="sr-only">Главный вариант</span></TableHead></TableRow></TableHeader>
       <TableBody>{matches.map((variant) => {

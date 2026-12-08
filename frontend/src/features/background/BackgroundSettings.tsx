@@ -1,3 +1,4 @@
+import { useActionNotice } from '@/components/ui/action-notices'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { HelpHint } from '@/components/product/HelpHint'
@@ -12,6 +13,7 @@ interface BackgroundState {
 }
 
 export function BackgroundSettings() {
+  const publishNotice = useActionNotice()
   const { serviceError } = useDesktopRuntime()
   const [state, setState] = useState<BackgroundState | null>(null)
   const [busy, setBusy] = useState(false)
@@ -31,7 +33,7 @@ export function BackgroundSettings() {
     try {
       setState(await invoke<BackgroundState>('set_background_enabled', { enabled }))
     } catch (reason) {
-      setError(String(reason))
+      publishNotice('error', String(reason))
     } finally {
       setBusy(false)
     }

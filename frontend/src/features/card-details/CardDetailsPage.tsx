@@ -1,3 +1,4 @@
+import { useActionNotice } from '@/components/ui/action-notices'
 import { HelpHint } from '@/components/product/HelpHint'
 import { midpointMoney, subtractMoney } from '../../utils/money'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -34,6 +35,7 @@ import { TargetPriceForm } from '../purchase/TargetPriceForm'
 const periods = [7, 30, 90] as const
 
 export function CardDetailsPage() {
+  const publishNotice = useActionNotice()
   const navigate = useNavigate()
   const location = useLocation()
   const requestedReturn: unknown = location.state?.returnTo
@@ -43,8 +45,6 @@ export function CardDetailsPage() {
   const [params, setParams] = useSearchParams()
   const [editing, setEditing] = useState(false)
   const [historyVariantId, setHistoryVariantId] = useState<number | undefined>()
-  const [openError, setOpenError] = useState<string | null>(null)
-  const [priceModeError, setPriceModeError] = useState<string | null>(null)
   const days = periods.includes(Number(params.get('days')) as 7 | 30 | 90) ? Number(params.get('days')) : 30
   const requestedPage = Number(params.get('page'))
   const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1
@@ -70,11 +70,10 @@ export function CardDetailsPage() {
   async function openProduct(event: MouseEvent<HTMLAnchorElement>) {
     if (!isDesktopMode || !card?.url) return
     event.preventDefault()
-    setOpenError(null)
     try {
       await openUrl(card.url)
     } catch {
-      setOpenError('Не удалось открыть страницу товара в браузере')
+      publishNotice('error', 'Не удалось открыть страницу товара в браузере')
     }
   }
 
@@ -100,9 +99,8 @@ export function CardDetailsPage() {
   const displayedQuantity = displayedVariant ? displayedVariant.quantity : card.primaryVariantQuantity
 
   function setPriceMode(checked: boolean) {
-    setPriceModeError(null)
     void updateCard.mutateAsync({ cardId, input: { showLowestUnitPrice: checked } }).catch((error: unknown) => {
-      setPriceModeError(error instanceof Error ? error.message : 'Не удалось сохранить режим отображения')
+      publishNotice('error', error instanceof Error ? error.message : 'Не удалось сохранить режим отображения')
     })
   }
 
@@ -150,13 +148,10 @@ export function CardDetailsPage() {
           </Field>
         </FieldGroup>
       </div>
-      {priceModeError ? <Alert variant="destructive"><AlertDescription>{priceModeError}</AlertDescription></Alert> : null}
         {card.tags?.length ? <section className="detail-tags" aria-label="Теги товара"><TagList tags={card.tags} /></section> : null}
         </div>
       </header>
       <TargetPriceForm key={`${card.id}:${card.primaryVariantId}`} card={card} />
-      {openError ? <Alert variant="destructive"><AlertDescription>{openError}</AlertDescription></Alert> : null}
-      {collection.startError ? <Alert variant="destructive"><AlertDescription>{collection.startError}</AlertDescription></Alert> : null}
       {cardQuery.isError ? <SectionError message="Не удалось обновить товар" retry={() => void cardQuery.refetch()} /> : null}
       <CardDrawer open={editing} onClose={() => setEditing(false)} card={card} variants={variants} isPending={updateCard.isPending}
         onSave={({ title, url, tags, primaryVariantId }) => updateCard.mutateAsync({ cardId: card.id, input: { title, url, tags, primaryVariantId } })} />

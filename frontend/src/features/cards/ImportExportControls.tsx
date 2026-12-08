@@ -1,3 +1,4 @@
+import { useActionNotice } from '@/components/ui/action-notices'
 import { restoreFocus } from '@/lib/focus'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
 import { HelpHint } from '@/components/product/HelpHint'
@@ -17,11 +18,12 @@ function summaryText(summary: ImportSummary) {
 }
 
 interface Props {
-  onStatus: (message: string, kind: 'success' | 'error') => void
+  onSuccess: () => void
 }
 
-export function ImportExportControls({ onStatus }: Props) {
+export function ImportExportControls({ onSuccess }: Props) {
   const queryClient = useQueryClient()
+  const publishNotice = useActionNotice()
   const triggerRef = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -52,9 +54,10 @@ export function ImportExportControls({ onStatus }: Props) {
         link.remove()
         window.setTimeout(() => URL.revokeObjectURL(url), 1000)
       }
-      onStatus(`Экспортировано карточек: ${data.cards.length}, групп: ${data.groups?.length ?? 0}.`, 'success')
+      publishNotice('success', `Экспортировано карточек: ${data.cards.length}, групп: ${data.groups?.length ?? 0}.`)
+      onSuccess()
     } catch (caught) {
-      onStatus(caught instanceof Error ? caught.message : 'Не удалось экспортировать данные', 'error')
+      publishNotice('error', caught instanceof Error ? caught.message : 'Не удалось экспортировать данные')
     } finally {
       setExportBusy(false)
     }
@@ -88,11 +91,12 @@ export function ImportExportControls({ onStatus }: Props) {
       const result = await api.importCards(document)
       await queryClient.invalidateQueries({ queryKey: ['catalog'] })
       setOpen(false)
-      onStatus(`Импорт завершён. ${summaryText(result)}`, 'success')
+      publishNotice('success', `Импорт завершён. ${summaryText(result)}`)
+      onSuccess()
       setDocument(null)
       setPreview(null)
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Не удалось импортировать данные')
+      publishNotice('error', caught instanceof Error ? caught.message : 'Не удалось импортировать данные')
     } finally {
       setBusy(false)
     }

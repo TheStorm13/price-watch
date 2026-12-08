@@ -441,3 +441,29 @@ input::placeholder { color: #98a2b3; }
 .target-price-panel form { max-width: 520px; }
 
 .cards-grid__prices .purchase-indicator { height: 28px; max-width: 100%; padding-block: 3px; line-height: 20px; vertical-align: top; }
+
+.action-notice-host { display: contents; }
+.action-notice-host > section { position: absolute; }
+.action-notice-host [data-sonner-toaster][data-x-position="center"] {
+  width: min(356px, calc(100vw - 32px));
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  font-family: inherit;
+  pointer-events: none;
+}
+.action-notice-host [data-sonner-toast] { width: 100%; pointer-events: auto; }
+.action-notice {
+  display: flex;
+  max-height: calc(100dvh - 80px);
+  overflow-y: auto;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 15%);
+  font-size: 14px;
+}

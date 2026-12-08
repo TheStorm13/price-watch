@@ -26,7 +26,7 @@ test('personal settings and variant target highlight list and tile without chang
   await page.getByRole('link', { name: 'Смартфон Samsung Galaxy S24', exact: true }).click()
   await page.getByLabel('Куплю за, ₽').fill('80000')
   await page.getByRole('button', { name: 'Сохранить целевую цену' }).click()
-  await expect(page.getByRole('status')).toContainText('Целевая цена сохранена')
+  await expect(page.getByText('Целевая цена сохранена', { exact: true })).toBeVisible()
   for (const days of ['7', '90']) {
     await page.getByRole('radio', { name: `${days} дней`, exact: true }).click()
     await expect(page.getByLabel('Куплю за, ₽')).toHaveValue('80000')

@@ -1,3 +1,5 @@
+import { useActionNotice } from '@/components/ui/action-notices'
+import { ApiError } from '../../api/client'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { InputGroup, InputGroupInput } from '@/components/ui/input-group'
@@ -18,8 +20,9 @@ interface Props {
 }
 
 export function VariantQuantityField({ id, label, quantity, onSave }: Props) {
+  const publishNotice = useActionNotice()
   const [draft, setDraft] = useState<QuantityDraft | null>(null)
-  const [failure, setFailure] = useState<{ draft: QuantityDraft; message: string } | null>(null)
+  const [failure, setFailure] = useState<{ draft: QuantityDraft; message?: string } | null>(null)
   const [saving, setSaving] = useState(false)
   const pending = useRef<{ draft: QuantityDraft; result: Promise<number> } | null>(null)
   const fieldId = `quantity-${id}`
@@ -47,7 +50,13 @@ export function VariantQuantityField({ id, label, quantity, onSave }: Props) {
         setDraft((current) => current === draft ? null : current)
         return next
       } catch (caught) {
-        setFailure({ draft, message: caught instanceof Error ? caught.message : 'Не удалось сохранить количество' })
+        const message = caught instanceof Error ? caught.message : 'Не удалось сохранить количество'
+        if (caught instanceof ApiError && caught.field === 'quantity') {
+          setFailure({ draft, message })
+        } else {
+          setFailure({ draft })
+          publishNotice('error', message)
+        }
         return savedQuantity
       }
     })
@@ -58,13 +67,13 @@ export function VariantQuantityField({ id, label, quantity, onSave }: Props) {
         setSaving(false)
       }
     })
-  }, [draft, onSave, quantity])
+  }, [draft, onSave, publishNotice, quantity])
 
   useEffect(() => {
-    if (!draft || saving || error) return
+    if (!draft || saving || failure?.draft === draft) return
     const timer = window.setTimeout(save, Math.max(0, draft.changedAt + saveDelay - Date.now()))
     return () => window.clearTimeout(timer)
-  }, [draft, error, save, saving])
+  }, [draft, failure, save, saving])
 
   return <FieldGroup className="w-28">
     <Field data-invalid={!!error} aria-busy={saving}>

@@ -1,6 +1,9 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { ActionNoticeProvider } from '@/components/ui/action-notices'
+import { cleanup, render as renderView, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { TargetNotificationObserver } from './TargetNotificationObserver'
+
+const render = (ui: Parameters<typeof renderView>[0]) => renderView(ui, { wrapper: ActionNoticeProvider })
 const data = vi.hoisted(() => ({
   settings: { instanceId: 'db-a', targetNotificationsEnabled: true },
   catalog: { instanceId: 'db-a', cards: [{ id: 1, primaryVariantId: 2, targetPrice: '100', currentPrice: '101', currentAvailability: 'in_stock', lastObservedAt: '2026-11-01', lastCollectionRunId: 1 }] },
@@ -19,7 +22,7 @@ it('observes outside catalog routes, persists checkpoint, reports transport erro
   expect(data.send).not.toHaveBeenCalled()
   lower(); view.rerender(<><h1>Детали товара</h1><TargetNotificationObserver /></>)
   await waitFor(() => expect(data.send).toHaveBeenCalledOnce())
-  expect(await screen.findByRole('alert')).toHaveTextContent('transport denied')
+  expect(await screen.findByText(/transport denied/)).toBeVisible()
   expect(JSON.parse(localStorage.getItem('price-watch-target-notifications-v1:db-a')!)['1:2']).toMatchObject({ reached: true, runId: 2 })
   data.catalog = structuredClone(data.catalog); view.rerender(<><h1>Детали товара</h1><TargetNotificationObserver /></>)
   expect(data.send).toHaveBeenCalledOnce()

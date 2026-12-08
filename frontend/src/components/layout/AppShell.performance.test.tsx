@@ -1,4 +1,5 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { ActionNoticeProvider } from '@/components/ui/action-notices'
+import { act, cleanup, fireEvent, render as renderView, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -7,6 +8,8 @@ import { CollectionProvider } from '../../features/collection/CollectionProvider
 import { api } from '../../api/client'
 import { queryKeys } from '../../api/queries'
 import type { CollectionRun } from '../../types/domain'
+
+const render = (ui: Parameters<typeof renderView>[0]) => renderView(ui, { wrapper: ActionNoticeProvider })
 const counters=vi.hoisted(()=>({filters:vi.fn(),drawer:vi.fn()}))
 vi.mock('../../api/client',()=>({isDesktopMode:false,apiModeLabel:'Test',api:{getCatalog:vi.fn(),getRun:vi.fn(),listRuns:vi.fn()}}))
 vi.mock('../../app/desktopRuntime',()=>({useDesktopRuntime:()=>({serviceError:null})}))

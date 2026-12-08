@@ -1,9 +1,12 @@
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { ActionNoticeProvider } from '@/components/ui/action-notices'
+import { act, cleanup, render as renderView, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { TrackedCardView, TrackedVariant } from '../../types/domain'
 import { VariantPanel } from './VariantPanel'
 import { VariantQuantityField } from './VariantQuantityField'
+
+const render = (ui: Parameters<typeof renderView>[0]) => renderView(ui, { wrapper: ActionNoticeProvider })
 const imageProps = vi.hoisted(() => vi.fn())
 vi.mock('../../components/product/PreparedProductImage', () => ({ PreparedProductImage: (props: unknown) => { imageProps(props); return <span className="product-placeholder" /> } }))
 const mutate=vi.hoisted(()=>vi.fn().mockResolvedValue({}))
