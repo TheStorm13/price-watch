@@ -1,9 +1,12 @@
+import { ActionNoticeProvider } from '@/components/ui/action-notices'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render as renderView, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { invoke } from '@tauri-apps/api/core'
 import { DesktopRuntimeContext } from '../../app/desktopRuntime'
 import { BackgroundSettings } from './BackgroundSettings'
+
+const render = (ui: Parameters<typeof renderView>[0]) => renderView(ui, { wrapper: ActionNoticeProvider })
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
 
@@ -43,7 +46,7 @@ describe('background settings', () => {
     await waitFor(() => expect(toggle).toBeEnabled())
 
     await user.click(toggle)
-    expect(await screen.findByRole('alert')).toHaveTextContent('Не удалось зарегистрировать автозапуск')
+    expect(await screen.findByText('Не удалось зарегистрировать автозапуск')).toBeVisible()
     expect(toggle).not.toBeChecked()
   })
 

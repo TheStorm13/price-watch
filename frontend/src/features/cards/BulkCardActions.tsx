@@ -1,3 +1,4 @@
+import { useActionNotice } from '@/components/ui/action-notices'
 import { restoreFocus } from '@/lib/focus'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from '@/components/ui/alert-dialog'
@@ -28,13 +29,13 @@ async function settleCardOperations(ids: number[], operation: (id: number) => Pr
 }
 
 export function BulkCardActions({ selectedIds, cards, groups, onCreateGroup, onProcessed, onClear }: Props) {
+  const publishNotice = useActionNotice()
   const queryClient = useQueryClient()
   const [groupPickerOpen, setGroupPickerOpen] = useState(false)
   const [groupId, setGroupId] = useState('')
   const deleteTrigger = useRef<HTMLButtonElement>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null)
   const selectedCards = cards.filter((card) => selectedIds.includes(card.id))
   const targetGroup = groups.find((group) => group.id === Number(groupId))
   const movingCards = selectedCards.some((card) => card.groupId != null && card.groupId !== targetGroup?.id)
@@ -46,7 +47,6 @@ export function BulkCardActions({ selectedIds, cards, groups, onCreateGroup, onP
   async function addToGroup() {
     if (!groupId || busy) return
     setBusy(true)
-    setMessage(null)
     try {
       const current = (await api.getCatalog()).groups.find((group) => group.id === Number(groupId))
       if (!current) throw new Error('Группа больше не существует')
@@ -58,9 +58,9 @@ export function BulkCardActions({ selectedIds, cards, groups, onCreateGroup, onP
       onProcessed(selectedIds)
       setGroupPickerOpen(false)
       await refreshQueries()
-      setMessage({ text: `В группу «${current.name}» добавлено карточек: ${selectedIds.length}`, error: false })
+      publishNotice('success', `В группу «${current.name}» добавлено карточек: ${selectedIds.length}`)
     } catch (reason) {
-      setMessage({ text: reason instanceof Error ? reason.message : 'Не удалось добавить карточки в группу', error: true })
+      publishNotice('error', reason instanceof Error ? reason.message : 'Не удалось добавить карточки в группу')
     } finally {
       setBusy(false)
     }
@@ -70,7 +70,6 @@ export function BulkCardActions({ selectedIds, cards, groups, onCreateGroup, onP
     if (busy || selectedIds.length === 0) return
     const ids = [...selectedIds]
     setBusy(true)
-    setMessage(null)
     try {
       const { succeeded, failed } = await settleCardOperations(ids, (id) => action === 'delete'
         ? api.deleteCard(id)
@@ -84,14 +83,11 @@ export function BulkCardActions({ selectedIds, cards, groups, onCreateGroup, onP
       await refreshQueries()
       const label = action === 'delete' ? 'Удалено' : action === 'enable' ? 'Включено' : 'Исключено'
       const failedNames = failed.map((id) => cards.find((card) => card.id === id)?.title ?? `ID ${id}`)
-      setMessage({
-        text: failed.length
+      publishNotice(failed.length === 0 ? 'success' : succeeded.length ? 'warning' : 'error', failed.length
           ? `${label}: ${succeeded.length}. Не удалось обработать: ${failedNames.join(', ')}. Повторите действие для оставшихся выбранных карточек.`
-          : `${label} карточек: ${succeeded.length}`,
-        error: failed.length > 0,
-      })
+          : `${label} карточек: ${succeeded.length}`)
     } catch (reason) {
-      setMessage({ text: reason instanceof Error ? reason.message : 'Не удалось обновить список карточек', error: true })
+      publishNotice('error', reason instanceof Error ? reason.message : 'Не удалось обновить список карточек')
     } finally {
       setBusy(false)
     }
@@ -105,7 +101,7 @@ export function BulkCardActions({ selectedIds, cards, groups, onCreateGroup, onP
       <Button variant="outline" disabled={busy} onClick={() => void runMany('enable')}>Учитывать в выгодных</Button>
       <Button variant="outline" disabled={busy} onClick={() => void runMany('disable')}>Исключить из выгодных</Button>
       <Button ref={deleteTrigger} variant="destructive" disabled={busy} onClick={() => setConfirmDelete(true)}>Удалить выбранные</Button>
-      <Button variant="ghost" disabled={busy} onClick={() => { onClear(); setGroupPickerOpen(false); setMessage(null) }}>Снять выбор</Button>
+      <Button variant="ghost" disabled={busy} onClick={() => { onClear(); setGroupPickerOpen(false) }}>Снять выбор</Button>
       {groupPickerOpen ? <div className="bulk-card-actions__group-picker">
         <FieldGroup>
           <Field>
@@ -124,7 +120,6 @@ export function BulkCardActions({ selectedIds, cards, groups, onCreateGroup, onP
         <Button variant="default" disabled={busy || !groupId} onClick={() => void addToGroup()}>Добавить карточки</Button>
       </div> : null}
     </div> : null}
-    {message ? <Alert variant={message.error ? 'destructive' : 'default'} role={message.error ? 'alert' : 'status'}><AlertDescription>{message.text}</AlertDescription></Alert> : null}
     <AlertDialog open={confirmDelete} onOpenChange={(next) => { if (!busy) setConfirmDelete(next) }}>
       <AlertDialogContent onCloseAutoFocus={(event) => { event.preventDefault(); restoreFocus(deleteTrigger.current) }}>
         <AlertDialogHeader>

@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ActionNoticeModalSlot, isActionNoticeTarget } from "./action-notices"
 import { cn } from "@/lib/utils"
 import { Dialog as DialogPrimitive } from "radix-ui"
 
@@ -50,6 +51,7 @@ function DialogOverlay({
 function DialogContent({
   className,
   children,
+  onInteractOutside,
   showCloseButton = true,
   viewportCentered = false,
   ...props
@@ -64,9 +66,13 @@ function DialogContent({
         "grid gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 outline-none",
         viewportCentered
           ? "relative"
-          : "fixed top-1/2 left-1/2 z-50 w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 duration-100 sm:max-w-sm data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",
+          : "fixed inset-0 z-50 m-auto h-fit w-full max-w-[calc(100%-2rem)] duration-100 sm:max-w-sm data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",
         className
       )}
+      onInteractOutside={(event) => {
+        if (isActionNoticeTarget(event.target)) event.preventDefault()
+        else onInteractOutside?.(event)
+      }}
       {...props}
     >
       {children}
@@ -83,6 +89,7 @@ function DialogContent({
           </Button>
         </DialogPrimitive.Close>
       )}
+    <ActionNoticeModalSlot />
     </DialogPrimitive.Content>
   )
 

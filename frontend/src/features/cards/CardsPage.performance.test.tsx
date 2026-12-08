@@ -1,10 +1,13 @@
+import { ActionNoticeProvider } from '@/components/ui/action-notices'
 import { Suspense } from 'react'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render as renderView, screen } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, expect, it, vi } from 'vitest'
 import { CardsPage } from './CardsPage'
 import { CatalogActionsContext } from '../../components/layout/catalogActions'
 import { performanceData } from '../../test/performanceData'
+
+const render = (ui: Parameters<typeof renderView>[0]) => renderView(ui, { wrapper: ActionNoticeProvider })
 const observed=vi.hoisted(()=>({renders:vi.fn(),snapshot:null as unknown,suspend:false}))
 vi.mock('../../api/queries',()=>({useCatalog:()=>({data:observed.snapshot})}))
 vi.mock('./BulkCardActions',()=>({BulkCardActions:()=>null}))

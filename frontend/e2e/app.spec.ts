@@ -93,11 +93,13 @@ test('массовые действия меняют участие и удал�
   await bulk.getByRole('button', { name: 'Исключить из выгодных' }).click()
   await expect(samsung).toContainText('Исключён из выгодных')
   await expect(airpods).toContainText('Исключён из выгодных')
+  await page.getByRole('button', { name: 'Прочитано' }).click()
   await samsung.getByRole('checkbox').check()
   await airpods.getByRole('checkbox').check()
   await bulk.getByRole('button', { name: 'Учитывать в выгодных', exact: true }).click()
   await expect(samsung).not.toContainText('Исключён из выгодных')
   expect(await historyCount()).toBe(originalHistoryCount)
+  await page.getByRole('button', { name: 'Прочитано' }).click()
   await samsung.getByRole('checkbox').check()
   await airpods.getByRole('checkbox').check()
   await bulk.getByRole('button', { name: 'Удалить выбранные' }).click()
@@ -112,7 +114,7 @@ test('массовые действия меняют участие и удал�
   await expect(samsung).toHaveCount(0)
   await expect(airpods).toHaveCount(0)
   expect(await historyCount()).toBeNull()
-  await expect(page.getByRole('status')).toContainText('Удалено карточек: 2')
+  await expect(page.getByText('Удалено карточек: 2', { exact: true })).toBeVisible()
 })
 
 test('при частичном отказе массового удаления неуспешная карточка остаётся выбранной', async ({ page }) => {
@@ -134,7 +136,7 @@ test('при частичном отказе массового удаления
   await expect(page.getByRole('row', { name: /Смартфон Samsung/ })).toHaveCount(0)
   await expect(page.getByRole('row', { name: /Наушники Apple/ }).getByRole('checkbox')).toBeChecked()
   await expect(bulk).toContainText('Выбрано: 1')
-  await expect(page.getByRole('alert')).toContainText('Не удалось обработать: Наушники Apple')
+  await expect(page.getByRole('region', { name: 'Результаты действий' })).toContainText('Не удалось обработать: Наушники Apple')
 })
 
 test('ошибка добавления в группу и частичное изменение участия сохраняют выбор', async ({ page }) => {
@@ -159,13 +161,14 @@ test('ошибка добавления в группу и частичное и
   await bulk.getByRole('button', { name: 'Добавить в группу' }).click()
   await chooseOption(bulk.getByRole('combobox', { name: 'Существующая группа' }), 'Целевая группа')
   await bulk.getByRole('button', { name: 'Добавить карточки' }).click()
-  await expect(page.getByRole('alert')).toContainText('Не удалось сохранить группу')
+  await expect(page.getByRole('region', { name: 'Результаты действий' })).toContainText('Не удалось сохранить группу')
+  await page.getByRole('button', { name: 'Прочитано' }).click()
   await expect(bulk).toContainText('Выбрано: 2')
   await bulk.getByRole('button', { name: 'Исключить из выгодных' }).click()
   await expect(page.getByRole('row', { name: /Смартфон Samsung/ })).toContainText('Исключён из выгодных')
   await expect(page.getByRole('row', { name: /Наушники Apple/ }).getByRole('checkbox')).toBeChecked()
   await expect(bulk).toContainText('Выбрано: 1')
-  await expect(page.getByRole('alert')).toContainText('Не удалось обработать: Наушники Apple')
+  await expect(page.getByRole('region', { name: 'Результаты действий' })).toContainText('Не удалось обработать: Наушники Apple')
 })
 
 test('группа объединяет товары и сохраняет индивидуальные карточки', async ({ page }) => {

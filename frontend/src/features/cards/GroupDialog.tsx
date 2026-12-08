@@ -1,3 +1,4 @@
+import { useActionNotice } from '@/components/ui/action-notices'
 import { GroupCandidates } from './GroupCandidates'
 import { HelpHint } from '@/components/product/HelpHint'
 import { restoreFocus } from '@/lib/focus'
@@ -24,6 +25,7 @@ interface Props {
 const collator = new Intl.Collator('ru', { numeric: true, sensitivity: 'base' })
 
 export function GroupDialog({ group, cards, initialCardIds = [], onSaved, onClose }: Props) {
+  const publishNotice = useActionNotice()
   const [name, setName] = useState(group?.name ?? '')
   const [tags, setTags] = useState((group?.tags ?? []).join(', '))
   const [selected, setSelected] = useState<Set<number>>(() => new Set(group?.cardIds ?? initialCardIds))
@@ -62,7 +64,7 @@ export function GroupDialog({ group, cards, initialCardIds = [], onSaved, onClos
       onSaved?.([...selected])
       onClose()
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Не удалось сохранить группу')
+      publishNotice('error', caught instanceof Error ? caught.message : 'Не удалось сохранить группу')
     }
   }
 
@@ -73,7 +75,7 @@ export function GroupDialog({ group, cards, initialCardIds = [], onSaved, onClos
       await remove.mutateAsync(group.id)
       onClose()
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Не удалось удалить группу')
+      publishNotice('error', caught instanceof Error ? caught.message : 'Не удалось удалить группу')
     }
   }
 
