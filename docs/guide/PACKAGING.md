@@ -100,6 +100,10 @@ makepkg
 
 После установки приложение запускается командой `price-watch` или через ярлык
 «Price Watch» в меню приложений.
+В доке GNOME на Wayland окно связывается с ярлыком
+`dev.price-watch.desktop.desktop` по GTK-идентификатору `dev.price-watch.desktop`.
+Если прежний ярлык был закреплён в доке, закрепите «Price Watch» заново после
+обновления.
 Код лежит в `/usr/lib/price-watch`, пользовательские данные остаются в
 `~/.local/share/price-watch` и `~/.local/state/price-watch`. Удаление или
 обновление пакета не должно удалять базу и профиль Chrome.
