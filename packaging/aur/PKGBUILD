@@ -34,7 +34,7 @@ package() {
   local appdir="${srcdir}/price-watch-${pkgver}-linux-x86_64"
   install -Dm755 "${appdir}/price-watch" "${pkgdir}/usr/bin/price-watch"
   install -Dm644 "${appdir}/price-watch.desktop" \
-    "${pkgdir}/usr/share/applications/price-watch.desktop"
+    "${pkgdir}/usr/share/applications/dev.price-watch.desktop.desktop"
   install -Dm644 "${appdir}/price-watch.png" \
     "${pkgdir}/usr/share/icons/hicolor/512x512/apps/price-watch.png"
   install -d "${pkgdir}/usr/lib/price-watch"
