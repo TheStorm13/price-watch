@@ -169,3 +169,22 @@ it('keeps missing money last within participation blocks and globally when the p
       .toEqual((direction === 'asc' ? [0, 2, 1, 3] : [2, 0, 1, 3]).map(index => items[index].id))
   }
 })
+
+
+it('sorts and filters on the shown SKU while using primary history for group metrics', async () => {
+  const snapshot = await groupedSnapshot()
+  const cards = snapshot.cards.map((card, index) => ({
+    ...card,
+    displayVariant: index === 0 ? {
+      variantId: 42, currentPrice: '9.98', currentAvailability: 'in_stock' as const,
+      quantity: 20, lastCollectedAt: null,
+    } : null,
+  }))
+  const params = new URLSearchParams('sort=price-asc&stock=1&participationFirst=0')
+  const model = buildCatalog(prepareCatalog({ ...snapshot, cards }, new Map()), params)
+  expect(model.groupedCards.get(42)?.map(card => card.id)).toEqual([cards[0].id, cards[1].id])
+  const group = model.orderedItems[0]
+  expect(group.kind === 'group' && group.group.currentPrice).toBe('9.98')
+  expect(group.kind === 'group' && group.group.minimumPrice).toBe(cards[0].minimumPrice)
+  expect(group.card?.currentPrice).toBe('100.00')
+})

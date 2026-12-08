@@ -25,6 +25,8 @@ class TrackedCard:
     last_collected_at: datetime | None = None
     options: dict[str, str] = field(default_factory=dict)
     target_price: Decimal | None = None
+    primary_variant_quantity: int = 1
+    show_lowest_unit_price: bool = False
 
 
 @dataclass(frozen=True)

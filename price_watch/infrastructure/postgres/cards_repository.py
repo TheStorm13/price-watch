@@ -11,12 +11,13 @@ from ...domain.purchase import validate_money
 
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import aliased
 
 from ...domain.models import TrackedCardOverview, TrackedCard
-from .models import CollectionRunRecord, CollectionRunTargetRecord, MarketplaceCardRecord, ProductGroupRecord, CardVariantRecord
+from .models import CollectionRunRecord, CollectionRunTargetRecord, MarketplaceCardRecord, ProductGroupRecord, CardVariantRecord, PriceHistoryRecord
 from ...domain.errors import CardAlreadyExists, CardInActiveRun
 from .repository_common import _tracked_card, _RUN_CREATION_LOCK
-from .queries import overview_statement
+from .queries import latest_variant_observation_id, overview_statement
 from .database import AsyncDatabase
 from .runs_repository import RunRepository, _DIAGNOSTIC_CREATION_LOCK
 from .variant_membership import YANDEX_MEMBERSHIP_LOCK, yandex_owner, OZON_MEMBERSHIP_LOCK, ozon_owner
@@ -94,6 +95,7 @@ class CardRepository:
         primary_variant_id: int | None = None,
         target_price: Decimal | None = None,
         update_target: bool = False,
+        show_lowest_unit_price: bool | None = None,
     ) -> Optional[TrackedCard]:
         async with self._database.session() as session, session.begin():
             record = (await session.get(MarketplaceCardRecord, card_id, with_for_update=True))
@@ -123,6 +125,8 @@ class CardRepository:
                     variant.url = url
             if deals_enabled is not None:
                 record.deals_enabled = deals_enabled
+            if show_lowest_unit_price is not None:
+                record.show_lowest_unit_price = show_lowest_unit_price
             if update_group:
                 if group_id is not None and await session.get(ProductGroupRecord, group_id) is None:
                     raise ValueError("Группа не найдена")
@@ -198,25 +202,34 @@ class CardRepository:
         return (row[0],) if row is not None else None
 
     async def get_variants(self, card_id: int) -> list[dict]:
-        from .models import PriceHistoryRecord
-        from sqlalchemy.orm import aliased
-        latest_id = select(PriceHistoryRecord.id).where(PriceHistoryRecord.variant_id == CardVariantRecord.id).order_by(
-            PriceHistoryRecord.observed_at.desc(), PriceHistoryRecord.id.desc()).limit(1).correlate(CardVariantRecord).scalar_subquery()
-        latest = aliased(PriceHistoryRecord)
         async with self._database.session() as session:
-            rows = (await session.execute(select(CardVariantRecord, latest.price, latest.availability, latest.observed_at).outerjoin(latest, latest.id == latest_id)
-                .where(CardVariantRecord.card_id == card_id).order_by(CardVariantRecord.id))).all()
+            rows = (await session.execute(_variant_overview_statement(card_id).order_by(CardVariantRecord.id))).all()
             product = await session.get(MarketplaceCardRecord, card_id)
             if product is None:
                 return []
-            exact = any(':' in v.external_id for v, *_ in rows)
-            return [dict(id=v.id, card_id=v.card_id, external_id=v.external_id, title=v.title,
-                         url=v.url, image_url=v.image_url, product_title=v.product_title, options=v.options, current_price=price,
-                         tracking_enabled=v.tracking_enabled,
-                         is_tracked=v.id == product.primary_variant_id or (v.tracking_enabled and (not exact or ':' in v.external_id)),
-                         current_availability=availability,
-                         last_observed_at=observed_at, updated_at=v.updated_at)
-                    for v, price, availability, observed_at in rows if not exact or ':' in v.external_id or observed_at is not None]
+            exact = any(':' in variant.external_id for variant, *_ in rows)
+            return [
+                _variant_view(variant, price, availability, observed_at, product.primary_variant_id, exact=exact)
+                for variant, price, availability, observed_at in rows
+                if not exact or ':' in variant.external_id or observed_at is not None
+            ]
+
+    async def update_variant_quantity(self, card_id: int, variant_id: int, quantity: int) -> dict | None:
+        async with self._database.session() as session, session.begin():
+            product = await session.get(MarketplaceCardRecord, card_id, with_for_update=True)
+            if product is None:
+                return None
+            row = (await session.execute(_variant_overview_statement(card_id).where(
+                CardVariantRecord.id == variant_id,
+            ))).one_or_none()
+            if row is None:
+                return None
+            variant, price, availability, observed_at = row
+            if (variant.id != product.primary_variant_id and product.marketplace in ('wildberries', 'aliexpress')
+                    and ':' not in variant.external_id):
+                raise ValueError('Общая история не является точным вариантом товара')
+            variant.quantity = quantity
+            return _variant_view(variant, price, availability, observed_at, product.primary_variant_id)
 
     async def set_variant_tracking(self, card_id: int, enabled: bool, variant_id: int | None = None) -> bool:
         async with self._database.session() as session, session.begin():
@@ -240,3 +253,22 @@ class CardRepository:
             await session.execute(query.values(tracking_enabled=enabled))
             product.updated_at = datetime.now(timezone.utc)
             return True
+
+
+def _variant_overview_statement(card_id: int):
+    latest_id = latest_variant_observation_id()
+    latest = aliased(PriceHistoryRecord)
+    return select(CardVariantRecord, latest.price, latest.availability, latest.observed_at).outerjoin(
+        latest, latest.id == latest_id,
+    ).where(CardVariantRecord.card_id == card_id)
+
+
+def _variant_view(variant, price, availability, observed_at, primary_variant_id, *, exact=False) -> dict:
+    return dict(
+        id=variant.id, card_id=variant.card_id, external_id=variant.external_id, title=variant.title,
+        url=variant.url, image_url=variant.image_url, product_title=variant.product_title, options=variant.options,
+        quantity=variant.quantity, tracking_enabled=variant.tracking_enabled,
+        is_tracked=variant.id == primary_variant_id or (variant.tracking_enabled and (not exact or ':' in variant.external_id)),
+        current_price=price, current_availability=availability, last_observed_at=observed_at,
+        updated_at=variant.updated_at,
+    )

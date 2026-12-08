@@ -87,3 +87,26 @@ class CatalogServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result['cards'][1]['purchase_assessment']['matches'], ['target_price'])
         self.assertTrue(group['has_member_deals'])
         self.assertFalse(group['is_deal'])
+
+    async def test_display_variant_compares_exact_unit_prices_and_keeps_primary_on_tie(self):
+        primary = entry(1, '1.00')
+        primary = replace(primary, overview=replace(primary.overview, card=replace(
+            primary.overview.card, show_lowest_unit_price=True, primary_variant_quantity=1,
+        )))
+
+        def variant(variant_id, price, quantity):
+            return {
+                'variant_id': variant_id, 'current_price': Decimal(price), 'quantity': quantity,
+                'current_availability': 'in_stock', 'last_collected_at': NOW,
+            }
+
+        tied = variant(10, '3.00', 3)
+        equal_lowest = variant(13, '7.98', 8)
+        lowest = variant(12, '3.99', 4)
+        inputs = CatalogInputs((primary,), (), tracked_variant_prices={1: [tied]})
+        reader = Reader(inputs)
+        self.assertIsNone((await CatalogService(reader).get_catalog())['cards'][0]['display_variant'])
+        reader.inputs = replace(inputs, tracked_variant_prices={1: [tied, equal_lowest, lowest]})
+        result = (await CatalogService(reader).get_catalog())['cards'][0]
+        self.assertEqual(result['display_variant'], lowest)
+        self.assertEqual(result['current_price'], Decimal('1.00'))

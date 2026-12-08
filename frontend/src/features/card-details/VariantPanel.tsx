@@ -8,18 +8,21 @@ import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { AvailabilityStatus } from '../../components/product/AvailabilityStatus'
-import { useUpdateCard, useVariantTracking } from '../../api/queries'
+import { useUpdateCard, useVariantQuantity, useVariantTracking } from '../../api/queries'
 import type { TrackedCardView, TrackedVariant } from '../../types/domain'
 import { formatDateTime, formatPrice } from '../../utils/format'
 import { HelpHint } from '@/components/product/HelpHint'
 import { PreparedProductImage } from '../../components/product/PreparedProductImage'
 import { sortVariants, variantColor, variantLabel } from './variantDisplay'
+import { UnitPrice } from '../../components/product/UnitPrice'
+import { VariantQuantityField } from './VariantQuantityField'
 
 export function VariantPanel({ card, variants }: { card: TrackedCardView; variants: TrackedVariant[] }) {
   const [search, setSearch] = useState('')
   const [error, setError] = useState<string | null>(null)
   const mutation = useUpdateCard()
   const tracking = useVariantTracking()
+  const quantityUpdate = useVariantQuantity()
   const busy = mutation.isPending || tracking.isPending
   const matches = sortVariants(variants).filter((v) => `${variantLabel(v)} ${v.externalId}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()))
 
@@ -45,14 +48,23 @@ export function VariantPanel({ card, variants }: { card: TrackedCardView; varian
     </div>
     {error ? <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert> : null}
     <div className="variant-table table-surface"><Table>
-      <TableHeader><TableRow><TableHead>Вариант</TableHead><TableHead>Цена</TableHead><TableHead>Наличие</TableHead><TableHead>Обновлён</TableHead><TableHead>Отслеживание</TableHead><TableHead><span className="sr-only">Главный вариант</span></TableHead></TableRow></TableHeader>
+      <TableHeader><TableRow><TableHead>Вариант</TableHead><TableHead>Цена</TableHead><TableHead>Количество</TableHead><TableHead>Наличие</TableHead><TableHead>Обновлён</TableHead><TableHead>Отслеживание</TableHead><TableHead><span className="sr-only">Главный вариант</span></TableHead></TableRow></TableHeader>
       <TableBody>{matches.map((variant) => {
         const primary = variant.id === card.primaryVariantId
         const label = variantLabel(variant)
         const historical = !primary && ['wildberries', 'aliexpress'].includes(card.marketplace) && !variant.externalId.includes(':')
         return <TableRow key={variant.id} data-primary={primary || undefined}>
           <TableCell><div className="variant-name"><PreparedProductImage card={{ id: card.id, title: label, imageUrl: variant.imageUrl ?? null }} variantId={variant.id} /><span className="variant-color" style={{ backgroundColor: variantColor(variant.externalId) }} /><div><strong title={label}>{label}</strong></div></div></TableCell>
-          <TableCell className="price-cell">{formatPrice(variant.currentPrice)}</TableCell>
+          <TableCell className="price-cell">
+            {formatPrice(variant.currentPrice)}
+            <UnitPrice price={variant.currentPrice} quantity={variant.quantity} />
+          </TableCell>
+          <TableCell>{historical ? `${variant.quantity} шт.` : <VariantQuantityField
+            id={variant.id}
+            label={label}
+            quantity={variant.quantity}
+            onSave={(quantity) => quantityUpdate.mutateAsync({ cardId: card.id, variantId: variant.id, quantity })}
+          />}</TableCell>
           <TableCell><AvailabilityStatus value={variant.currentAvailability} /></TableCell>
           <TableCell>{formatDateTime(variant.updatedAt)}</TableCell>
           <TableCell><FieldGroup><Field orientation="horizontal" data-disabled={primary || historical || busy}>

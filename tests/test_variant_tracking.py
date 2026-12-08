@@ -229,6 +229,9 @@ class VariantTrackingMigrationTests(unittest.TestCase):
                 if t == 'card_variants':
                     self.assertEqual({r['marketplace'] for r in rows}, {'wildberries', 'aliexpress'})
                     self.assertTrue(all(r['target_price'] is None for r in rows))
-                added = {'tracking_enabled', 'marketplace', 'target_price'} if t == 'card_variants' else set()
+                added = {
+                    'card_variants': {'tracking_enabled', 'marketplace', 'target_price', 'quantity'},
+                    'marketplace_cards': {'show_lowest_unit_price'},
+                }.get(t, set())
                 rows = [{k:v for k,v in r.items() if k not in added} for r in rows]
                 self.assertEqual(rows, before[t])
