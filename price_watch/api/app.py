@@ -54,6 +54,12 @@ def create_app(
         title="price-watch API",
         version="0.1.0",
         lifespan=lifespan,
+        telemetry={
+            "tracing": False,
+            "metrics": False,
+            "logs": False,
+            "auto_configure": False,
+        },
     )
     app.state.thumbnails = thumbnails if thumbnails is not None else ThumbnailService()
     if services is not None:

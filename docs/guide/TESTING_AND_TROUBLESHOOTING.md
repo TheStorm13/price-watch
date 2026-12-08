@@ -200,7 +200,7 @@ Synthetic Chrome также проверяет очередь profile HTTP до�
 | `./price-watch` сообщает, что приложение не собрано | Запустить `npm --prefix frontend run desktop:build` |
 | Не найден Python или Python модули | Создать `.venv` и установить `requirements.txt` с `--require-hashes` |
 | PostgreSQL не стартует | Открыть `postgres.log`; проверить установленную версию и права на каталог `$XDG_DATA_HOME/price-watch/postgres` |
-| API не отвечает | Открыть `api.log`; проверить ошибки миграций и запуска Python |
+| API не отвечает | Открыть `api.log` и проверить ошибки миграций, запуска Python и обработки HTTP-запросов. После успешного запуска Uvicorn пишет `Application startup complete.` |
 | Нет Chrome | Проверить `google-chrome-stable --version` |
 | Скрытый дисплей недоступен | Открыть `xvfb.log`; проверить установку `Xvfb` и `xauth` |
 | Ozon или AliExpress запросил проверку при фоновом сборе | После завершения запуска открыть Chrome кнопкой, пройти проверку и повторить сбор |
