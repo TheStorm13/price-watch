@@ -46,6 +46,8 @@ def _json_default(value: Any):
 def _tracked_card_dict(card):
     data = asdict(card)
     data.pop("ref")
+    data.pop("primary_variant_quantity")
+    data.pop("show_lowest_unit_price")
     return {**data, "marketplace": card.ref.marketplace, "external_id": card.ref.external_id}
 
 

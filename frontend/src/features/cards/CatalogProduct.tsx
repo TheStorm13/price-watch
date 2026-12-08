@@ -10,6 +10,7 @@ import { CardActionsMenu } from '../../components/product/CardActionsMenu'
 import { AvailabilityStatus } from '../../components/product/AvailabilityStatus'
 import { MarketplaceMark } from '../../components/product/MarketplaceMark'
 import { PreparedProductImage } from '../../components/product/PreparedProductImage'
+import { UnitPrice } from '../../components/product/UnitPrice'
 import { TagList } from '../../components/product/TagList'
 import { useCollectionCommands } from '../collection/CollectionProvider'
 import type { TrackedCardView } from '../../types/domain'
@@ -17,6 +18,7 @@ import { formatDateTime, formatPrice, formatRelativeTime } from '../../utils/for
 import type { DecimalString } from '../../utils/money'
 import { catalogSavings } from './catalogSavings'
 import { CatalogSavings } from './CatalogSavings'
+import { catalogAvailability, catalogPrice } from './catalogPrice'
 
 export function dealStatus(card: TrackedCardView) {
     return <>
@@ -32,6 +34,10 @@ interface Props {
 export const CatalogProduct = memo(function CatalogProduct({ card, view, nested = false, selected, savings, returnTo, onToggle, index, blockEnd, measure }: Props) {
   const navigate = useNavigate()
   const cardLocationState = { returnTo }
+  const price = catalogPrice(card)
+  const quantity = card.displayVariant?.quantity ?? card.primaryVariantQuantity
+  const availability = catalogAvailability(card)
+  const collectedAt = (card.displayVariant ?? card).lastCollectedAt ?? null
   const updateCard = useUpdateCard(), deleteCard = useDeleteCard()
   const collection = useCollectionCommands()
   function actions(card: TrackedCardView) {
@@ -52,8 +58,8 @@ export const CatalogProduct = memo(function CatalogProduct({ card, view, nested 
       </Link></CardHeader>
       <CardContent className="contents"><div className="cards-grid__tags" title={card.tags?.join(', ')}><TagList tags={card.tags} /></div>
       <div className="cards-grid__details"><MarketplaceMark marketplace={card.marketplace} /></div>
-      <dl className="cards-grid__prices"><div><dt>Выгода / макс.</dt><dd><CatalogSavings assessment={card.purchaseAssessment} savings={catalogSavings(card, savings)} average={card.averagePrice} minimum={card.minimumPrice} /></dd></div><div><dt>Цена</dt><dd>{formatPrice(card.currentPrice)}</dd></div><div><dt>Минимальная</dt><dd>{formatPrice(card.minimumPrice)}</dd></div><div><dt>Средняя</dt><dd>{formatPrice(card.averagePrice)}</dd></div></dl>
-      </CardContent><CardFooter className="contents"><div className="cards-grid__details"><time dateTime={card.lastCollectedAt ?? undefined} title={formatDateTime(card.lastCollectedAt ?? null)}>{formatRelativeTime(card.lastCollectedAt ?? null)}</time><AvailabilityStatus value={card.currentAvailability} /></div>
+      <dl className="cards-grid__prices"><div><dt>Выгода / макс.</dt><dd><CatalogSavings assessment={card.purchaseAssessment} savings={catalogSavings(card, savings)} average={card.averagePrice} minimum={card.minimumPrice} /></dd></div><div><dt>Цена</dt><dd>{formatPrice(price)}<UnitPrice price={price} quantity={quantity} /></dd></div><div><dt>Минимальная</dt><dd>{formatPrice(card.minimumPrice)}</dd></div><div><dt>Средняя</dt><dd>{formatPrice(card.averagePrice)}</dd></div></dl>
+      </CardContent><CardFooter className="contents"><div className="cards-grid__details"><time dateTime={collectedAt ?? undefined} title={formatDateTime(collectedAt)}>{formatRelativeTime(collectedAt)}</time><AvailabilityStatus value={availability} /></div>
       <div className="cards-grid__tracking">{dealStatus(card)}</div>
     </CardFooter></li></Card>
   }
@@ -64,11 +70,11 @@ export const CatalogProduct = memo(function CatalogProduct({ card, view, nested 
         checked={selected} onClick={(event) => event.stopPropagation()} onCheckedChange={() => onToggle(card.id)} /></TableCell>
       <TableCell className="py-1"><div className="card-identity"><PreparedProductImage card={card} /><span><Link to={`/cards/${card.id}`} state={cardLocationState} className="card-identity__link"><strong title={card.title ?? 'Без названия'}>{card.title ?? 'Без названия'}</strong></Link>{Object.keys(card.options ?? {}).length ? <span className="text-sm text-muted-foreground">{Object.values(card.options ?? {}).join(' · ')}</span> : null}<TagList tags={card.tags} />{dealStatus(card)}</span></div></TableCell>
       <TableCell className="py-1"><CatalogSavings assessment={card.purchaseAssessment} savings={catalogSavings(card, savings)} average={card.averagePrice} minimum={card.minimumPrice} /></TableCell>
-      <TableCell className="price-cell py-1">{formatPrice(card.currentPrice)}</TableCell>
+      <TableCell className="price-cell py-1">{formatPrice(price)}<UnitPrice price={price} quantity={quantity} /></TableCell>
       <TableCell className="price-cell py-1">{formatPrice(card.minimumPrice)}</TableCell>
       <TableCell className="price-cell py-1">{formatPrice(card.averagePrice)}</TableCell>
       <TableCell className="py-1"><MarketplaceMark marketplace={card.marketplace} /></TableCell>
-      <TableCell className="py-1"><AvailabilityStatus value={card.currentAvailability} /></TableCell>
+      <TableCell className="py-1"><AvailabilityStatus value={availability} /></TableCell>
       <TableCell className="py-1">{actions(card)}</TableCell>
     </TableRow>
   }

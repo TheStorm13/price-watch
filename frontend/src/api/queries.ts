@@ -112,6 +112,21 @@ export function useRun(runId: number | null, includeErrors = false) {
   })
 }
 
+export function useVariantQuantity() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ cardId, variantId, quantity }: { cardId: number; variantId: number; quantity: number }) =>
+      api.updateVariantQuantity(cardId, variantId, quantity),
+    onSuccess: async (_variant, { cardId }) => {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: queryKeys.card(cardId), exact: true }),
+        client.invalidateQueries({ queryKey: queryKeys.variants(cardId) }),
+        client.invalidateQueries({ queryKey: queryKeys.catalog }),
+      ])
+    },
+  })
+}
+
 export function useVariantTracking() {
   const client = useQueryClient()
   return useMutation({

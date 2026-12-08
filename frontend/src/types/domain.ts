@@ -34,7 +34,16 @@ export interface PurchaseAssessment {
   threshold: DecimalString | null
 }
 
+interface CatalogPriceVariant {
+  variantId: number
+  currentPrice: DecimalString
+  currentAvailability: Availability
+  quantity: number
+  lastCollectedAt: string | null
+}
+
 export interface TrackedCardView {
+  displayVariant?: CatalogPriceVariant | null
   targetPrice?: DecimalString | null
   purchaseAssessment?: PurchaseAssessment | null
   lastCollectionRunId?: number | null
@@ -47,6 +56,8 @@ export interface TrackedCardView {
   options?: Record<string, string>
   dealsEnabled: boolean
   primaryVariantId?: number | null
+  primaryVariantQuantity?: number
+  showLowestUnitPrice?: boolean
   lastCollectedAt?: string | null
   groupId?: number | null
   tags?: string[]
@@ -60,6 +71,7 @@ export interface TrackedCardView {
 }
 
 export interface TrackedVariant {
+  quantity: number
   targetPrice?: DecimalString | null
   trackingEnabled: boolean
   isTracked: boolean
@@ -163,6 +175,7 @@ export interface CreateCardInput {
 }
 
 export interface UpdateCardInput {
+  showLowestUnitPrice?: boolean
   targetPrice?: DecimalString | null
   title?: string | null
   url?: string | null
@@ -200,6 +213,7 @@ export interface TransferHistoryPoint {
 }
 
 export interface TransferCard {
+  showLowestUnitPrice?: boolean
   marketplace: string
   externalId: string
   title: string | null
@@ -213,6 +227,7 @@ export interface TransferCard {
 }
 
 export interface TransferVariant {
+  quantity?: number
   targetPrice?: DecimalString | null
   trackingEnabled?: boolean
   imageUrl?: string | null

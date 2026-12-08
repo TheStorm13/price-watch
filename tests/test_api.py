@@ -267,7 +267,9 @@ class ApiTests(unittest.IsolatedAsyncioTestCase):
         document = exported.json()
         card = document["cards"][0]
         self.assertEqual(set(card), {"marketplace", "externalId", "title", "url", "imageUrl", "tags",
-                                     "dealsEnabled", "createdAt", "primaryExternalId", "variants"})
+                                     "dealsEnabled", "createdAt", "primaryExternalId", "variants", "showLowestUnitPrice"})
+        self.assertFalse(card["showLowestUnitPrice"])
+        self.assertEqual(card["variants"][0]["quantity"], 1)
         self.assertEqual(card["tags"], ["кухня"])
         self.assertEqual(document["groups"], [{
             "name": "Бутылки", "tags": ["подарок"],

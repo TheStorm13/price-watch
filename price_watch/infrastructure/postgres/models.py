@@ -58,6 +58,7 @@ class MarketplaceCardRecord(Base):
     )
 
     primary_variant_id: Mapped[int | None] = mapped_column(BigInteger)
+    show_lowest_unit_price: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     marketplace: Mapped[str] = mapped_column(Text, nullable=False)
     external_id: Mapped[str] = mapped_column(Text, nullable=False)
@@ -84,6 +85,7 @@ class CardVariantRecord(Base):
         UniqueConstraint("card_id", "external_id", name="card_variants_identity_unique"),
         UniqueConstraint("card_id", "id", name="card_variants_owner_unique"),
         CheckConstraint("target_price > 0", name="variant_target_positive"),
+        CheckConstraint("quantity > 0", name="variant_quantity_positive"),
         CheckConstraint("btrim(external_id) <> ''", name="card_variants_identity_not_blank"),
     )
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
@@ -95,6 +97,7 @@ class CardVariantRecord(Base):
     product_title: Mapped[str | None] = mapped_column(Text)
     image_url: Mapped[str | None] = mapped_column(Text)
     target_price: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("1"))
     tracking_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
     options: Mapped[dict[str, str]] = mapped_column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
     updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

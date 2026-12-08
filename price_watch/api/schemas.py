@@ -96,6 +96,9 @@ class PurchaseAssessmentResponse(ApiModel):
     threshold: Decimal | None
 
 
+VariantQuantity = Annotated[int, Field(strict=True, ge=1, le=2_147_483_647)]
+
+
 class CardUpdate(ApiModel):
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, extra="forbid")
     title: str | None = None
@@ -103,6 +106,7 @@ class CardUpdate(ApiModel):
     deals_enabled: bool | None = None
     target_price: PurchaseMoney | None = None
     primary_variant_id: int | None = Field(default=None, ge=1)
+    show_lowest_unit_price: bool | None = Field(default=None, strict=True)
     group_id: int | None = Field(default=None, ge=1)
     tags: list[str] | None = Field(default=None, max_length=2)
 
@@ -158,7 +162,13 @@ class VariantTrackingUpdate(ApiModel):
     variant_id: int | None = Field(default=None, ge=1)
 
 
+class VariantQuantityUpdate(ApiModel):
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, extra="forbid")
+    quantity: VariantQuantity
+
+
 class TransferVariant(ApiModel):
+    quantity: VariantQuantity = 1
     target_price: PurchaseMoney | None = None
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, extra="forbid")
     external_id: str
@@ -184,6 +194,7 @@ class TransferCard(ApiModel):
     deals_enabled: bool
     created_at: datetime
     primary_external_id: str
+    show_lowest_unit_price: bool = Field(default=False, strict=True)
     variants: list[TransferVariant] = Field(min_length=1)
 
     @field_validator("marketplace", "external_id")
@@ -284,6 +295,14 @@ class ImportSummary(ApiModel):
     groups_added: int = 0
 
 
+class CatalogPriceVariantResponse(ApiModel):
+    variant_id: int
+    current_price: Decimal
+    quantity: int
+    current_availability: str
+    last_collected_at: datetime | None
+
+
 class CardResponse(ApiModel):
     target_price: Decimal | None = None
     purchase_assessment: PurchaseAssessmentResponse | None = None
@@ -299,6 +318,9 @@ class CardResponse(ApiModel):
     deals_enabled: bool
     group_id: int | None = None
     primary_variant_id: int | None = None
+    primary_variant_quantity: int = 1
+    show_lowest_unit_price: bool = False
+    display_variant: CatalogPriceVariantResponse | None = None
     last_collected_at: datetime | None = None
     current_price: Decimal | None
     minimum_price: Decimal | None = None
@@ -316,6 +338,8 @@ class CardResponse(ApiModel):
         return cls(
             id=card.id,
             primary_variant_id=card.primary_variant_id,
+            primary_variant_quantity=card.primary_variant_quantity,
+            show_lowest_unit_price=card.show_lowest_unit_price,
             target_price=card.target_price,
             last_collected_at=card.last_collected_at,
             marketplace=card.ref.marketplace,
@@ -338,6 +362,7 @@ class CardResponse(ApiModel):
 
 
 class VariantResponse(ApiModel):
+    quantity: int
     tracking_enabled: bool
     is_tracked: bool
     id: int

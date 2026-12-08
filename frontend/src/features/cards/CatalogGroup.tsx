@@ -5,12 +5,14 @@ import { Badge } from '@/components/ui/badge'
 import { TableRow, TableCell } from '@/components/ui/table'
 import { MarketplaceMark } from '../../components/product/MarketplaceMark'
 import { AvailabilityStatus } from '../../components/product/AvailabilityStatus'
+import { UnitPrice } from '../../components/product/UnitPrice'
 import { TagList } from '../../components/product/TagList'
 import { dealStatus } from './CatalogProduct'
 import { formatPrice } from '../../utils/format'
 import type { ProductGroup } from '../../types/domain'
 import { catalogSavings } from './catalogSavings'
 import { CatalogSavings } from './CatalogSavings'
+import { catalogAvailability } from './catalogPrice'
 
 function groupDetails(group: ProductGroup) {
   const card = group.representativeCard
@@ -30,6 +32,8 @@ interface Props {
 
 export const CatalogGroup = memo(function CatalogGroup({ group, view, collapsed, blockEnd, onToggle, onEdit, index, measure, matchingCardCount }: Props) {
   const card = group.representativeCard
+  const quantity = card?.displayVariant?.quantity ?? card?.primaryVariantQuantity
+  const availability = catalogAvailability(card)
   const identity = <div className="product-group__identity">
     <Button variant="ghost" type="button" size="icon" className="product-group__toggle" aria-label={`${collapsed ? 'Раскрыть' : 'Свернуть'} группу ${group.name}`} aria-expanded={!collapsed} onClick={() => onToggle(group.id)}>
       {collapsed ? <ChevronRight data-icon="inline-start" /> : <ChevronDown data-icon="inline-start" />}
@@ -47,12 +51,12 @@ export const CatalogGroup = memo(function CatalogGroup({ group, view, collapsed,
     {identity}
     <div className="product-group__metrics">
       <dl>
-        <div><dt>Цена</dt><dd>{formatPrice(group.currentPrice)}</dd></div>
+        <div><dt>Цена</dt><dd>{formatPrice(group.currentPrice)}<UnitPrice price={group.currentPrice} quantity={quantity} /></dd></div>
         <div><dt>Минимальная</dt><dd>{formatPrice(group.minimumPrice)}</dd></div>
         <div><dt>Средняя</dt><dd>{formatPrice(card?.averagePrice)}</dd></div>
         <div><dt>Выгода</dt><dd><CatalogSavings assessment={card?.purchaseAssessment} savings={catalogSavings(card, group.savings)} average={card?.averagePrice} minimum={group.minimumPrice} /></dd></div>
       </dl>
-      <div className="product-group__availability">{card ? <MarketplaceMark marketplace={card.marketplace} /> : null}<AvailabilityStatus value={card?.currentAvailability ?? null} /></div>
+      <div className="product-group__availability">{card ? <MarketplaceMark marketplace={card.marketplace} /> : null}<AvailabilityStatus value={availability} /></div>
     </div>
     {edit}
   </div>
@@ -62,11 +66,11 @@ export const CatalogGroup = memo(function CatalogGroup({ group, view, collapsed,
     <TableCell className="cards-table__selection py-0" />
     <TableCell className="py-0">{identity}</TableCell>
     <TableCell className="py-0"><CatalogSavings assessment={card?.purchaseAssessment} savings={catalogSavings(card, group.savings)} average={card?.averagePrice} minimum={group.minimumPrice} /></TableCell>
-    <TableCell className="price-cell py-0">{formatPrice(group.currentPrice)}</TableCell>
+    <TableCell className="price-cell py-0">{formatPrice(group.currentPrice)}<UnitPrice price={group.currentPrice} quantity={quantity} /></TableCell>
     <TableCell className="price-cell py-0">{formatPrice(group.minimumPrice)}</TableCell>
     <TableCell className="price-cell py-0">{formatPrice(card?.averagePrice)}</TableCell>
     <TableCell className="py-0">{card ? <MarketplaceMark marketplace={card.marketplace} /> : '—'}</TableCell>
-    <TableCell className="py-0"><AvailabilityStatus value={card?.currentAvailability ?? null} /></TableCell>
+    <TableCell className="py-0"><AvailabilityStatus value={availability} /></TableCell>
     <TableCell className="py-0">{edit}</TableCell>
   </TableRow>
 })

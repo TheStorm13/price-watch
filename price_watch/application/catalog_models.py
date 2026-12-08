@@ -31,12 +31,21 @@ class GroupMetadata:
     tags: tuple[str, ...]
 
 
+class CatalogPriceVariant(TypedDict):
+    variant_id: int
+    current_price: Decimal
+    quantity: int
+    current_availability: str
+    last_collected_at: datetime | None
+
+
 @dataclass(frozen=True)
 class CatalogInputs:
     cards: tuple[CatalogCardInput, ...]
     groups: tuple[GroupMetadata, ...]
     settings: PurchaseSettings = field(default_factory=PurchaseSettings)
     evaluated_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    tracked_variant_prices: dict[int, list[CatalogPriceVariant]] = field(default_factory=dict)
 
 
 class CatalogCard(TypedDict):
@@ -44,6 +53,9 @@ class CatalogCard(TypedDict):
     purchase_assessment: dict
     last_collection_run_id: int | None
     primary_variant_id: int | None
+    primary_variant_quantity: int
+    show_lowest_unit_price: bool
+    display_variant: CatalogPriceVariant | None
     last_collected_at: datetime | None
     id: int
     marketplace: str

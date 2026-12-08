@@ -12,6 +12,7 @@ from ..schemas import (
     CardUpdate,
     VariantResponse,
     VariantTrackingUpdate,
+    VariantQuantityUpdate,
     HistoryPointResponse,
     HistoryResponse,
     ChartResponse,
@@ -48,9 +49,12 @@ async def _import_cards(payload: ImportDocument, transfer: TransferDep, preview:
     try:
         data = payload.model_dump()
         for source, card in zip(payload.cards, data['cards']):
+            if 'show_lowest_unit_price' not in source.model_fields_set:
+                card.pop('show_lowest_unit_price')
             for variant, item in zip(source.variants, card['variants']):
-                if 'target_price' not in variant.model_fields_set:
-                    item.pop('target_price', None)
+                for field in ('target_price', 'quantity'):
+                    if field not in variant.model_fields_set:
+                        item.pop(field)
         if payload.groups:
             return await transfer.import_cards(data["cards"], groups=data["groups"], preview=preview)
         return await transfer.import_cards(data["cards"], preview=preview)
@@ -126,6 +130,17 @@ async def get_variants(card_id: int, cards: CardDep):
     return await cards.get_variants(card_id)
 
 
+@router.patch("/{card_id}/variants/{variant_id}", response_model=VariantResponse)
+async def update_variant_quantity(card_id: int, variant_id: int, payload: VariantQuantityUpdate, cards: CardDep):
+    try:
+        variant = await cards.update_variant_quantity(card_id, variant_id, payload.quantity)
+    except ValueError as exc:
+        raise ApiProblem(422, "invalid_variant_quantity", str(exc), "quantity") from exc
+    if variant is None:
+        raise ApiProblem(404, "variant_not_found", "Вариант товара не найден")
+    return variant
+
+
 @router.patch("/{card_id}", response_model=CardResponse)
 async def update_card(card_id: int, payload: CardUpdate, cards: CardDep):
     fields = payload.model_fields_set
@@ -143,6 +158,7 @@ async def update_card(card_id: int, payload: CardUpdate, cards: CardDep):
             primary_variant_id=payload.primary_variant_id,
             target_price=payload.target_price,
             update_target="target_price" in fields,
+            show_lowest_unit_price=payload.show_lowest_unit_price,
         )
     except InvalidProductId as exc:
         raise ApiProblem(422, "invalid_card_url", str(exc), "url") from exc

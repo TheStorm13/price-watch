@@ -106,6 +106,11 @@ export const api = {
       method: 'PATCH', body: JSON.stringify({ enabled, variantId }),
     }),
 
+  updateVariantQuantity: (cardId: number, variantId: number, quantity: number): Promise<TrackedVariant> =>
+    isE2ETestMode ? mockApi.updateVariantQuantity(cardId, variantId, quantity) : request(`/api/cards/${cardId}/variants/${variantId}`, {
+      method: 'PATCH', body: JSON.stringify({ quantity }),
+    }),
+
   getVariants: (cardId: number): Promise<TrackedVariant[]> =>
     isE2ETestMode ? mockApi.getVariants(cardId) : request(`/api/cards/${cardId}/variants`),
 

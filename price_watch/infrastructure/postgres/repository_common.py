@@ -18,6 +18,8 @@ def _tracked_card(record: MarketplaceCardRecord, variant=None, last_collected_at
         id=record.id,
         variant_id=variant.id if variant else None,
         primary_variant_id=record.primary_variant_id,
+        primary_variant_quantity=variant.quantity if variant and variant.id == record.primary_variant_id else 1,
+        show_lowest_unit_price=record.show_lowest_unit_price,
         target_price=variant.target_price if variant else None,
         last_collected_at=last_collected_at,
         ref=ProductRef(record.marketplace, variant.external_id if for_collection and variant else record.external_id),

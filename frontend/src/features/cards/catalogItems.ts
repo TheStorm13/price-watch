@@ -1,6 +1,7 @@
 import { compareMoney, type DecimalString } from '../../utils/money'
 import type { Deal, TrackedCardView, ProductGroup } from '../../types/domain'
 import { catalogSavings } from './catalogSavings'
+import { catalogAvailability, catalogPrice } from './catalogPrice'
 
 export const columnLabels = { title:'Товар',savings:'Выгода / макс.',price:'Цена',minimum:'Минимальная',average:'Средняя',marketplace:'Маркетплейс',availability:'Наличие' }
 export type ColumnSortKey = keyof typeof columnLabels
@@ -33,12 +34,14 @@ export function compareParticipation(left: DisplayItem, right: DisplayItem): num
 
 /** Participation first by default, then exact savings; shared by cards and groups. */
 export function compareItems(left: DisplayItem, right: DisplayItem, participationFirst = true): number {
-  const availability = (item: DisplayItem) => item.card?.currentAvailability
-    ? availabilityRanks[item.card.currentAvailability] : 3
+  const availability = (item: DisplayItem) => {
+    const status = catalogAvailability(item.card)
+    return status ? availabilityRanks[status] : 3
+  }
   const order = (participationFirst ? compareParticipation(left, right) : 0)
     || compareNullableMoney(left.savings, right.savings, 'desc')
     || availability(left) - availability(right)
-    || compareNullableMoney(left.card?.currentPrice ?? null, right.card?.currentPrice ?? null, 'asc')
+    || compareNullableMoney(catalogPrice(left.card), catalogPrice(right.card), 'asc')
   return order || collator.compare(left.kind, right.kind) || left.id - right.id
 }
 

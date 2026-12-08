@@ -3,6 +3,9 @@ import { parseAliExpressUrl } from '../features/cards/aliexpressIdentity'
 import { parseWildberriesUrl } from '../features/cards/wildberriesIdentity'
 import { parseOzonUrl } from '../features/cards/ozonIdentity'
 import { compareMoney, priceText, subtractMoney } from '../utils/money'
+import { lowestUnitPriceVariant } from '../features/card-details/variantDisplay'
+import { catalogPrice } from '../features/cards/catalogPrice'
+import { isVariantQuantity } from '../utils/unitPrice'
 import { mockAssessment, validatePurchaseMoney } from './mockPurchase'
 import type { PurchaseSettings, PurchaseSettingsInput } from '../types/domain'
 import { priceMetrics } from './mockPriceMetrics'
@@ -119,7 +122,7 @@ let history: PriceHistoryPoint[] = [
 ]
 
 let variants: TrackedVariant[] = cards.map((c) => ({ id: c.id, cardId: c.id, externalId: c.externalId,
-  trackingEnabled: false, isTracked: true, title: 'Основной вариант', productTitle: c.title, imageUrl: c.imageUrl, options: {}, url: c.url, currentPrice: c.currentPrice,
+  quantity: 1, trackingEnabled: false, isTracked: true, title: 'Основной вариант', productTitle: c.title, imageUrl: c.imageUrl, options: {}, url: c.url, currentPrice: c.currentPrice,
   currentAvailability: c.currentAvailability, lastObservedAt: c.lastObservedAt, updatedAt: c.lastObservedAt ? c.updatedAt : null }))
 cards = cards.map((c) => ({ ...c, primaryVariantId: c.id }))
 history = history.map((p) => ({ ...p, variantId: p.cardId }))
@@ -198,7 +201,8 @@ function cardMetrics(card: TrackedCardView, asOf = Date.now()) {
 function cardView(card: TrackedCardView, asOf = Date.now()): TrackedCardView {
   const metrics = cardMetrics(card, asOf)
   const primary = variants.find((v) => v.id === card.primaryVariantId)
-  return { ...card, title: primary?.productTitle ?? null, options: primary?.options ?? {}, url: primary?.url ?? null, imageUrl: primary?.imageUrl ?? null, lastCollectedAt: primary?.updatedAt ?? null, currentPrice: metrics.latest?.price ?? null,
+  return { ...card, primaryVariantQuantity: primary?.quantity ?? 1, showLowestUnitPrice: card.showLowestUnitPrice ?? false,
+    title: primary?.productTitle ?? null, options: primary?.options ?? {}, url: primary?.url ?? null, imageUrl: primary?.imageUrl ?? null, lastCollectedAt: primary?.updatedAt ?? null, currentPrice: metrics.latest?.price ?? null,
     currentAvailability: metrics.latest?.availability ?? null,
     lastObservedAt: metrics.latest?.observedAt ?? null,
     minimumPrice: metrics.minimumPrice, averagePrice: metrics.averagePrice, targetPrice: primary?.targetPrice ?? null,
@@ -206,6 +210,31 @@ function cardView(card: TrackedCardView, asOf = Date.now()): TrackedCardView {
     purchaseAssessment: mockAssessment({ price: metrics.latest?.price ?? null, availability: metrics.latest?.availability ?? null,
       minimum: metrics.minimumPrice, maximum: metrics.maximumPrice, average: metrics.averagePrice, target: primary?.targetPrice ?? null,
       historyStartedAt: metrics.historyStartedAt, asOf }, purchaseSettings) }
+}
+
+function trackedVariantViews(card: TrackedCardView) {
+  const members = variants.filter((variant) => variant.cardId === card.id).map(variantView)
+  const hasExactSku = members.some((member) => member.externalId.includes(':'))
+  return members.filter((member) => !hasExactSku || member.externalId.includes(':') || member.lastObservedAt !== null)
+    .map((member) => ({
+      ...member,
+      isTracked: member.id === card.primaryVariantId
+        || (member.trackingEnabled && (!hasExactSku || member.externalId.includes(':'))),
+    }))
+}
+
+function catalogCardView(card: TrackedCardView, asOf: number): TrackedCardView {
+  const view = cardView(card, asOf)
+  if (!view.showLowestUnitPrice) return view
+  const winner = lowestUnitPriceVariant(trackedVariantViews(card), card.primaryVariantId)
+  if (!winner || winner.id === card.primaryVariantId || winner.currentAvailability === null) return view
+  return {
+    ...view,
+    displayVariant: {
+      variantId: winner.id, currentPrice: winner.currentPrice, currentAvailability: winner.currentAvailability,
+      quantity: winner.quantity, lastCollectedAt: winner.updatedAt,
+    },
+  }
 }
 
 function cardDeal(card: TrackedCardView, asOf = Date.now()): Deal | null {
@@ -218,13 +247,13 @@ function cardDeal(card: TrackedCardView, asOf = Date.now()): Deal | null {
 }
 
 function groupView(group: { id: number; name: string; tags: string[] }, asOf = Date.now()): ProductGroup {
-  const members = cards.filter((card) => card.groupId === group.id).map(card => cardView(card, asOf))
-  const representative = members.toSorted((a, b) => Number(a.currentPrice === null) - Number(b.currentPrice === null)
-    || compareMoney(a.currentPrice ?? '0', b.currentPrice ?? '0') || a.id - b.id)[0] ?? null
+  const members = cards.filter((card) => card.groupId === group.id).map(card => catalogCardView(card, asOf))
+  const representative = members.toSorted((a, b) => Number(catalogPrice(a) === null) - Number(catalogPrice(b) === null)
+    || compareMoney(catalogPrice(a) ?? '0', catalogPrice(b) ?? '0') || a.id - b.id)[0] ?? null
   const deal = representative ? cardDeal(representative, asOf) : null
   return { ...group, cardIds: members.map((card) => card.id).sort((a, b) => a - b),
     representativeCardId: representative?.id ?? null, representativeCard: representative,
-    currentPrice: representative?.currentPrice ?? null, minimumPrice: representative?.minimumPrice ?? null,
+    currentPrice: catalogPrice(representative), minimumPrice: representative?.minimumPrice ?? null,
     savings: deal?.savings ?? null, isDeal: !!deal,
     baselineDays: representative ? cardMetrics(representative, asOf).baselineDays : 0,
     hasMemberDeals: members.some((card) => !!cardDeal(card, asOf)) }
@@ -273,9 +302,11 @@ function mergeImportedCards(document: TransferDocument, apply: boolean): ImportS
   }
   for (const imported of document.cards) {
     if (typeof imported.dealsEnabled !== 'boolean' || !imported.variants.length) throw new Error('Некорректная карточка')
+    if ('showLowestUnitPrice' in imported && typeof imported.showLowestUnitPrice !== 'boolean') throw new Error('Некорректный режим отображения цены')
     const refs = new Set<string>()
     for (const v of imported.variants) {
       if ('targetPrice' in v) validatePurchaseMoney(v.targetPrice ?? null)
+      if ('quantity' in v && !isVariantQuantity(v.quantity)) throw new Error('Некорректное количество')
       validateVariant(imported.marketplace as Marketplace, v.externalId, v.url)
       const article = ['aliexpress','wildberries'].includes(imported.marketplace) ? v.externalId.split(':')[0] : v.externalId
       if ((imported.marketplace !== 'ozon' && article !== imported.externalId) || refs.has(v.externalId)) throw new Error('Повторный или чужой вариант')
@@ -289,6 +320,9 @@ function mergeImportedCards(document: TransferDocument, apply: boolean): ImportS
         title: imported.title, url: imported.url, imageUrl: imported.imageUrl ?? null, tags: imported.tags ?? [], dealsEnabled: imported.dealsEnabled,
         currentPrice: null, currentAvailability: null, lastObservedAt: null, createdAt: imported.createdAt, updatedAt: imported.createdAt }
       cards.push(card)
+    }
+    if (apply && card && imported.showLowestUnitPrice !== undefined) {
+      card.showLowestUnitPrice = imported.showLowestUnitPrice
     }
     for (const incoming of imported.variants) {
       let variant = card ? variants.find((v) => v.cardId === card!.id && v.externalId === incoming.externalId) : undefined
@@ -314,11 +348,12 @@ function mergeImportedCards(document: TransferDocument, apply: boolean): ImportS
       summary.observationsSkipped += incoming.history.length-added.length
       if (!apply || !card) continue
       if (!variant) {
-        variant = { id: nextVariantId++, cardId: card.id, trackingEnabled: incoming.trackingEnabled ?? false, isTracked: false, externalId: incoming.externalId, title: incoming.title ?? '', productTitle: incoming.productTitle ?? (incoming.externalId === imported.primaryExternalId ? imported.title : null), imageUrl: incoming.imageUrl ?? (incoming.externalId === imported.primaryExternalId ? imported.imageUrl ?? null : null), options: incoming.options ?? {}, url: incoming.url,
+        variant = { id: nextVariantId++, cardId: card.id, quantity: 1, trackingEnabled: incoming.trackingEnabled ?? false, isTracked: false, externalId: incoming.externalId, title: incoming.title ?? '', productTitle: incoming.productTitle ?? (incoming.externalId === imported.primaryExternalId ? imported.title : null), imageUrl: incoming.imageUrl ?? (incoming.externalId === imported.primaryExternalId ? imported.imageUrl ?? null : null), options: incoming.options ?? {}, url: incoming.url,
           updatedAt: incoming.updatedAt ?? null, currentPrice: null, currentAvailability: null, lastObservedAt: null }
         variants.push(variant)
       }
       if ('targetPrice' in incoming) variant.targetPrice = incoming.targetPrice
+      if (incoming.quantity !== undefined) variant.quantity = incoming.quantity
       variant.imageUrl ??= incoming.imageUrl ?? (incoming.externalId === imported.primaryExternalId ? imported.imageUrl ?? null : null)
       variant.productTitle ??= incoming.productTitle ?? (incoming.externalId === imported.primaryExternalId ? imported.title : null)
       if (incoming.externalId === imported.primaryExternalId) card.primaryVariantId = variant.id
@@ -380,7 +415,7 @@ export const mockApi = {
   },
   async getCatalog() {
     const asOf = Date.now()
-    return delay({ instanceId: purchaseSettings.instanceId, cards: cards.map(card => cardView(card, asOf)), groups: groups.map(group => groupView(group, asOf)),
+    return delay({ instanceId: purchaseSettings.instanceId, cards: cards.map(card => catalogCardView(card, asOf)), groups: groups.map(group => groupView(group, asOf)),
       deals: cards.flatMap((card) => { const deal = cardDeal(card, asOf); return deal ? [deal] : [] })
         .toSorted((a, b) => compareMoney(b.savings, a.savings) || a.card.id - b.card.id) })
   },
@@ -412,8 +447,8 @@ export const mockApi = {
       version: 3,
       groups: groups.map((g) => ({ name: g.name, tags: g.tags, cards: cards.filter((c) => c.groupId === g.id).map((c) => ({ marketplace:c.marketplace,externalId:c.externalId })) })),
       cards: cards.map(card => cardView(card)).map((c) => ({ marketplace:c.marketplace, externalId:c.externalId, title:c.title,url:c.url,imageUrl:c.imageUrl,tags:c.tags,
-        dealsEnabled:c.dealsEnabled,createdAt:c.createdAt,primaryExternalId:variants.find((v) => v.id === c.primaryVariantId)!.externalId,
-        variants:variants.filter((v) => v.cardId === c.id).map((v) => ({ externalId:v.externalId,targetPrice:v.targetPrice ?? null,trackingEnabled:v.trackingEnabled,title:v.title,url:v.url,imageUrl:v.imageUrl ?? null,productTitle:v.productTitle ?? null,options:v.options,updatedAt:v.updatedAt,
+        dealsEnabled:c.dealsEnabled,createdAt:c.createdAt,showLowestUnitPrice:c.showLowestUnitPrice,primaryExternalId:variants.find((v) => v.id === c.primaryVariantId)!.externalId,
+        variants:variants.filter((v) => v.cardId === c.id).map((v) => ({ externalId:v.externalId,quantity:v.quantity,targetPrice:v.targetPrice ?? null,trackingEnabled:v.trackingEnabled,title:v.title,url:v.url,imageUrl:v.imageUrl ?? null,productTitle:v.productTitle ?? null,options:v.options,updatedAt:v.updatedAt,
           history:history.filter((h) => h.variantId === v.id).toSorted((a,b) => Date.parse(a.observedAt)-Date.parse(b.observedAt)).map((h) => ({ price:h.price,availability:h.availability,observedAt:h.observedAt })) })) })),
     })
   },
@@ -440,9 +475,21 @@ export const mockApi = {
     return mockApi.getVariants(cardId)
   },
 
+  async updateVariantQuantity(cardId: number, variantId: number, quantity: number) {
+    const card = cards.find((c) => c.id === cardId)
+    const variant = variants.find((v) => v.id === variantId && v.cardId === cardId)
+    if (!card || !variant) throw new Error('Вариант товара не найден')
+    if (variant.id !== card.primaryVariantId && ['wildberries', 'aliexpress'].includes(card.marketplace)
+      && !variant.externalId.includes(':')) throw new Error('Общая история не является точным вариантом товара')
+    if (!isVariantQuantity(quantity)) throw new Error('Некорректное количество')
+    variant.quantity = quantity
+    return delay({ ...variantView(variant), isTracked: variant.trackingEnabled || variant.id === card.primaryVariantId })
+  },
+
   async getVariants(cardId: number) {
-    if (!cards.some((c) => c.id === cardId)) throw new Error('Карточка не найдена')
-    return delay(variants.filter((v) => v.cardId === cardId).map((v) => ({ ...variantView(v), isTracked: v.trackingEnabled || v.id === cards.find((c) => c.id === cardId)?.primaryVariantId })))
+    const card = cards.find((c) => c.id === cardId)
+    if (!card) throw new Error('Карточка не найдена')
+    return delay(trackedVariantViews(card))
   },
 
   async getCard(cardId: number) {
@@ -467,7 +514,7 @@ export const mockApi = {
         tags:input.tags ?? [],dealsEnabled:true,currentPrice:null,currentAvailability:null,lastObservedAt:null,createdAt:at,updatedAt:at }
       cards.push(card)
     }
-    const variant: TrackedVariant = { id:nextVariantId++,cardId:card.id,trackingEnabled:false,isTracked:true,externalId:input.externalId,title:'',productTitle:input.title ?? null,imageUrl:null,options:{},url:input.url || null,
+    const variant: TrackedVariant = { id:nextVariantId++,cardId:card.id,quantity:1,trackingEnabled:false,isTracked:true,externalId:input.externalId,title:'',productTitle:input.title ?? null,imageUrl:null,options:{},url:input.url || null,
       currentPrice:null,currentAvailability:null,lastObservedAt:null,updatedAt:null }
     variants.push(variant)
     card.primaryVariantId ??= variant.id

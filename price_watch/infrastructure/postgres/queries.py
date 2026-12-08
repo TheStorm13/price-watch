@@ -5,6 +5,17 @@ from ...domain.price_window import price_window
 from .models import MarketplaceCardRecord, PriceHistoryRecord, CardVariantRecord
 
 
+def latest_variant_observation_id():
+    return (
+        select(PriceHistoryRecord.id)
+        .where(PriceHistoryRecord.variant_id == CardVariantRecord.id)
+        .order_by(PriceHistoryRecord.observed_at.desc(), PriceHistoryRecord.id.desc())
+        .limit(1)
+        .correlate(CardVariantRecord)
+        .scalar_subquery()
+    )
+
+
 def overview_statement():
     latest_id = (
         select(PriceHistoryRecord.id)

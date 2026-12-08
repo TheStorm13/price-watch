@@ -6,7 +6,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Badge } from '@/components/ui/badge'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell, TableCaption } from '@/components/ui/table'
-import { Field, FieldLabel, FieldGroup } from '@/components/ui/field'
+import { Field, FieldContent, FieldDescription, FieldLabel, FieldGroup } from '@/components/ui/field'
+import { Checkbox } from '@/components/ui/checkbox'
 import { useState, type MouseEvent } from 'react'
 import { ArrowLeft, ExternalLink, RefreshCw, Pencil } from 'lucide-react'
 import { openUrl } from '@tauri-apps/plugin-opener'
@@ -19,12 +20,13 @@ import { CardActionsMenu } from '../../components/product/CardActionsMenu'
 import { MarketplaceMark } from '../../components/product/MarketplaceMark'
 import { PreparedProductImage } from '../../components/product/PreparedProductImage'
 import { TagList } from '../../components/product/TagList'
+import { UnitPrice } from '../../components/product/UnitPrice'
 import { formatDateTime, formatPrice, marketplaceLabel } from '../../utils/format'
 import { useCollectionCommands } from '../collection/CollectionProvider'
 import { VariantPriceChart } from './VariantPriceChart'
 import { VariantPanel } from './VariantPanel'
 import { CardDrawer } from '../cards/AddCardDrawer'
-import { sortVariants, variantLabel } from './variantDisplay'
+import { lowestUnitPriceVariant, sortVariants, variantLabel } from './variantDisplay'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectGroup, SelectItem } from '@/components/ui/select'
 
 import { TargetPriceForm } from '../purchase/TargetPriceForm'
@@ -42,6 +44,7 @@ export function CardDetailsPage() {
   const [editing, setEditing] = useState(false)
   const [historyVariantId, setHistoryVariantId] = useState<number | undefined>()
   const [openError, setOpenError] = useState<string | null>(null)
+  const [priceModeError, setPriceModeError] = useState<string | null>(null)
   const days = periods.includes(Number(params.get('days')) as 7 | 30 | 90) ? Number(params.get('days')) : 30
   const requestedPage = Number(params.get('page'))
   const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1
@@ -90,6 +93,19 @@ export function CardDetailsPage() {
     )
   }
 
+  const lowest = card.showLowestUnitPrice && !variantsQuery.isError
+    ? lowestUnitPriceVariant(variants, card.primaryVariantId) : undefined
+  const displayedVariant = lowest?.id !== card.primaryVariantId ? lowest : undefined
+  const displayedPrice = displayedVariant ? displayedVariant.currentPrice : card.currentPrice
+  const displayedQuantity = displayedVariant ? displayedVariant.quantity : card.primaryVariantQuantity
+
+  function setPriceMode(checked: boolean) {
+    setPriceModeError(null)
+    void updateCard.mutateAsync({ cardId, input: { showLowestUnitPrice: checked } }).catch((error: unknown) => {
+      setPriceModeError(error instanceof Error ? error.message : 'Не удалось сохранить режим отображения')
+    })
+  }
+
   return (
     <section className="page detail-page">
       <Button asChild variant="outline" size="lg" className="mb-5 min-h-11 px-5"><Link to={returnTo}><ArrowLeft />К товарам</Link></Button>
@@ -108,15 +124,33 @@ export function CardDetailsPage() {
 
       <div className="price-summary"><HelpHint label="Статистика цен">Показатели главного варианта за последние два года. Середина диапазона — (минимум + максимум) / 2. Разница — максимум − минимум.</HelpHint>
         <div className="price-summary__primary">
-          <strong>{formatPrice(card.currentPrice)}</strong>
-          <AvailabilityStatus value={card.currentAvailability} />
-          <span>Обновлено: {formatDateTime(card.lastCollectedAt ?? null)}</span>
+          <strong>{formatPrice(displayedPrice)}</strong>
+          <UnitPrice price={displayedPrice} quantity={displayedQuantity} />
+          {displayedVariant ? <span className="text-sm text-muted-foreground">{variantLabel(displayedVariant)}</span> : null}
+          <AvailabilityStatus value={displayedVariant ? displayedVariant.currentAvailability : card.currentAvailability} />
+          <span>Обновлено: {formatDateTime(displayedVariant ? displayedVariant.updatedAt : card.lastCollectedAt ?? null)}</span>
         </div>
         <div className="price-stat"><span>Минимум</span><strong>{formatPrice(statistics?.minimumPrice)}</strong></div>
         <div className="price-stat"><span>Середина диапазона</span><strong>{formatPrice(midpoint)}</strong></div>
         <div className="price-stat"><span>Максимум</span><strong>{formatPrice(statistics?.maximumPrice)}</strong></div>
         <div className="price-stat"><span>Разница</span><strong>{formatPrice(priceGap)}</strong></div>
+        <FieldGroup className="col-span-full">
+          <Field orientation="horizontal" data-disabled={updateCard.isPending}>
+            <Checkbox
+              id="lowest-unit-price"
+              checked={card.showLowestUnitPrice ?? false}
+              disabled={updateCard.isPending}
+              aria-describedby="lowest-unit-price-description"
+              onCheckedChange={(value) => setPriceMode(value === true)}
+            />
+            <FieldContent>
+              <FieldLabel htmlFor="lowest-unit-price">Считать главным вариант с минимальной ценой за штуку</FieldLabel>
+              <FieldDescription id="lowest-unit-price-description">Учитываются только отслеживаемые варианты.</FieldDescription>
+            </FieldContent>
+          </Field>
+        </FieldGroup>
       </div>
+      {priceModeError ? <Alert variant="destructive"><AlertDescription>{priceModeError}</AlertDescription></Alert> : null}
         {card.tags?.length ? <section className="detail-tags" aria-label="Теги товара"><TagList tags={card.tags} /></section> : null}
         </div>
       </header>

@@ -1,5 +1,6 @@
 import { marketplaceLabel, marketplaceOrder } from '../../utils/format'
 import { compareMoney } from '../../utils/money'
+import { catalogAvailability, catalogPrice } from './catalogPrice'
 import { cardItem, compareItems, compareParticipation, parseColumnSort, type ColumnSortKey, type DisplayItem } from './catalogItems'
 import type { CatalogSnapshot, Deal, TrackedCardView } from '../../types/domain'
 
@@ -19,11 +20,11 @@ export function readMarketplaces(params: URLSearchParams): string[] | null {
 function columnValue(item: DisplayItem, key: ColumnSortKey): string | null {
   if (key === 'title') return item.title
   if (key === 'savings') return item.savings
-  if (key === 'price') return item.card?.currentPrice ?? null
+  if (key === 'price') return catalogPrice(item.card)
   if (key === 'minimum') return item.card?.minimumPrice ?? null
   if (key === 'average') return item.card?.averagePrice ?? null
   if (key === 'marketplace') return marketplaceOptions.find(option => option.value === item.card?.marketplace)?.label ?? null
-  return item.card?.currentAvailability === 'in_stock' ? '0' : '1'
+  return catalogAvailability(item.card) === 'in_stock' ? '0' : '1'
 }
 
 const collator = new Intl.Collator('ru', { numeric: true, sensitivity: 'base' })
@@ -77,7 +78,7 @@ export function selectCatalogItems(items: DisplayItem[], params: URLSearchParams
     && (deal !== 'deals' || item.priority) && (deal !== 'non_deals' || !item.priority)
     && (marketplaces === null || marketplaces.includes(item.card?.marketplace ?? ''))
     && (tags === null || (tags.length ? tags.some((tag) => item.card?.tags?.includes(tag)) : !item.card?.tags?.length))
-    && (!stock || item.card?.currentAvailability === 'in_stock'))
+    && (!stock || catalogAvailability(item.card) === 'in_stock'))
     .toSorted(compare)
 }
 
@@ -107,7 +108,7 @@ export function buildCatalog(prepared: ReturnType<typeof prepareCatalog>, params
     if (!card) continue
     const representative = cardItem(card, deals)
     const group = { ...original, representativeCard: card, representativeCardId: card.id,
-      currentPrice: card.currentPrice, minimumPrice: card.minimumPrice ?? null,
+      currentPrice: catalogPrice(card), minimumPrice: card.minimumPrice ?? null,
       savings: representative.savings, baselineDays: deals.get(card.id)?.baselineDays ?? 0, isDeal: representative.priority,
       hasMemberDeals: members.some((member) => deals.has(member.id)) }
     orderedItems.push({ kind: 'group', id: group.id, title: group.name, group, card,

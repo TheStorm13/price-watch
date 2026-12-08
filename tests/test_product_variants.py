@@ -147,20 +147,97 @@ class ProductVariantTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.client.post('/api/cards',json={'marketplace':'wildberries','externalId':'123:20'})).status_code,409)
         self.assertEqual(len((await self.client.get('/api/catalog')).json()['cards']),1)
 
+    async def test_sku_quantity_and_display_mode_are_independent_of_history_and_primary(self):
+        card = await self.add()
+        await self.executor(VariantConnector()).collect(card['id'])
+        path = f'/api/cards/{card["id"]}'
+        variants = (await self.client.get(path + '/variants')).json()
+        self.assertEqual([variant['quantity'] for variant in variants], [1, 1])
+        self.assertFalse(card['showLowestUnitPrice'])
+        chart_before = (await self.client.get(path + '/chart')).json()
+        primary_path = f'{path}/variants/{variants[0]["id"]}'
+        for value in (0, -1, 1.5, 2.0, '2', True, None, 2_147_483_648):
+            with self.subTest(quantity=value):
+                invalid = await self.client.patch(primary_path, json={'quantity': value})
+                self.assertEqual(invalid.status_code, 422, invalid.text)
+                self.assertEqual(invalid.json()['error']['field'], 'quantity')
+        valid = await self.client.patch(primary_path, json={'quantity': 3})
+        self.assertEqual(valid.status_code, 200, valid.text)
+        self.assertEqual(valid.json(), {**variants[0], 'quantity': 3})
+        view = (await self.client.patch(path, json={'showLowestUnitPrice': True})).json()
+        self.assertEqual(view['primaryVariantId'], variants[0]['id'])
+        self.assertEqual(view['primaryVariantQuantity'], 3)
+        self.assertTrue(view['showLowestUnitPrice'])
+        self.assertEqual(view['currentPrice'], '10.00')
+        catalog = (await self.client.get('/api/catalog')).json()['cards'][0]
+        self.assertEqual(catalog['primaryVariantQuantity'], 3)
+        self.assertEqual(catalog['currentPrice'], '10.00')
+        self.assertEqual((await self.client.get(path + '/chart')).json(), chart_before)
+        second = await self.add('456:10')
+        second_path = f'/api/cards/{second["id"]}'
+        foreign = await self.client.patch(f'{second_path}/variants/{variants[0]["id"]}', json={'quantity': 5})
+        self.assertEqual(foreign.status_code, 404, foreign.text)
+        self.assertEqual((await self.client.get(path + '/variants')).json(), [valid.json(), variants[1]])
+        other_id = variants[1]['id']
+        quantity = await self.client.patch(f'{path}/variants/{other_id}', json={'quantity': 7})
+        self.assertEqual(quantity.status_code, 200, quantity.text)
+        catalog = (await self.client.get('/api/catalog')).json()
+        self.assertIsNone(catalog['cards'][0]['displayVariant'])
+        tracking = await self.client.patch(path + '/variant-tracking', json={'enabled': True, 'variantId': other_id})
+        self.assertEqual(tracking.status_code, 200, tracking.text)
+        grouped = await self.client.post('/api/groups', json={'name': 'Наборы', 'cardIds': [card['id']]})
+        self.assertEqual(grouped.status_code, 201, grouped.text)
+        catalog = (await self.client.get('/api/catalog')).json()
+        visible = catalog['cards'][0]
+        self.assertEqual(visible['displayVariant'], {
+            'variantId': other_id,
+            'currentPrice': '20.00',
+            'quantity': 7,
+            'currentAvailability': 'in_stock',
+            'lastCollectedAt': variants[1]['updatedAt'],
+        })
+        self.assertEqual(catalog['groups'][0]['currentPrice'], '20.00')
+        self.assertEqual(visible['currentPrice'], '10.00')
+        self.assertEqual(visible['purchaseAssessment']['currentPrice'], '10.00')
+        self.assertEqual((await self.client.get(path + '/chart')).json(), chart_before)
+        disabled = (await self.client.patch(path, json={'showLowestUnitPrice': False})).json()
+        self.assertFalse(disabled['showLowestUnitPrice'])
+        self.assertEqual(disabled['primaryVariantQuantity'], 3)
+        catalog = (await self.client.get('/api/catalog')).json()
+        self.assertIsNone(catalog['cards'][0]['displayVariant'])
+        self.assertEqual(catalog['groups'][0]['currentPrice'], '10.00')
+
     async def test_transfer_v3_roundtrip_and_independent_merge(self):
         card=await self.add()
         await self.executor(VariantConnector()).collect(card['id'])
         variants=(await self.client.get(f'/api/cards/{card["id"]}/variants')).json()
         await self.client.patch(f'/api/cards/{card["id"]}',json={'primaryVariantId':variants[1]['id']})
+        path = f'/api/cards/{card["id"]}'
+        self.assertEqual((await self.client.patch(path, json={'showLowestUnitPrice': True})).status_code, 200)
+        self.assertEqual((await self.client.patch(f'{path}/variants/{variants[1]["id"]}', json={'quantity': 12})).status_code, 200)
         exported=(await self.client.get('/api/cards/export')).json()
         self.assertEqual(exported['version'],3)
         self.assertEqual(exported['cards'][0]['primaryExternalId'],'123:20')
+        self.assertTrue(exported['cards'][0]['showLowestUnitPrice'])
+        self.assertEqual(exported['cards'][0]['variants'][1]['quantity'], 12)
         self.assertEqual((await self.client.delete(f'/api/cards/{card["id"]}')).status_code,204)
         imported=await self.client.post('/api/cards/import',json=exported)
         self.assertEqual(imported.status_code,200,imported.text)
         self.assertEqual((await self.client.get('/api/cards/export')).json(),exported)
         duplicate=await self.client.post('/api/cards/import',json=exported)
         self.assertEqual(duplicate.json()['observationsAdded'],0)
+        old_v3 = copy.deepcopy(exported)
+        del old_v3['cards'][0]['showLowestUnitPrice']
+        for variant in old_v3['cards'][0]['variants']:
+            del variant['quantity']
+        self.assertEqual((await self.client.post('/api/cards/import', json=old_v3)).status_code, 200)
+        self.assertEqual((await self.client.get('/api/cards/export')).json(), exported)
+        imported_id = (await self.client.get('/api/catalog')).json()['cards'][0]['id']
+        self.assertEqual((await self.client.delete(f'/api/cards/{imported_id}')).status_code, 204)
+        self.assertEqual((await self.client.post('/api/cards/import', json=old_v3)).status_code, 200)
+        restored = (await self.client.get('/api/cards/export')).json()['cards'][0]
+        self.assertFalse(restored['showLowestUnitPrice'])
+        self.assertEqual([variant['quantity'] for variant in restored['variants']], [1, 1])
         bad=copy.deepcopy(exported);bad['cards'][0]['variants'][0]['externalId']='999:10'
         self.assertEqual((await self.client.post('/api/cards/import',json=bad)).status_code,422)
         old=copy.deepcopy(exported);old['version']=2
@@ -268,6 +345,8 @@ class ProductVariantMigrationTests(unittest.TestCase):
         with self.db.engine.connect() as c:
             self.assertEqual(c.execute(text('SELECT id,external_id FROM marketplace_cards ORDER BY id')).all(),[(11,'123'),(33,'999')])
             self.assertEqual(c.execute(text('SELECT id,card_id,external_id FROM card_variants ORDER BY id')).all(),[(11,11,'123:10'),(22,11,'123:20'),(33,33,'999')])
+            self.assertEqual(c.execute(text('SELECT DISTINCT quantity FROM card_variants')).scalars().all(), [1])
+            self.assertEqual(c.execute(text('SELECT DISTINCT show_lowest_unit_price FROM marketplace_cards')).scalars().all(), [False])
             rows=c.execute(text('SELECT card_id,variant_id,price,snapshot FROM price_history ORDER BY variant_id')).all()
             self.assertEqual([(r.card_id,r.variant_id,r.price,r.snapshot) for r in rows],[(11,11,10,{'keep':1}),(11,22,20,{'keep':2}),(33,33,30,{'keep':3})])
             self.assertEqual(c.execute(text('SELECT card_id,variant_id FROM collection_run_targets ORDER BY position')).all(),[(11,11),(11,22)])

@@ -144,6 +144,8 @@ class CliCollectionIntegrationTests(unittest.IsolatedAsyncioTestCase):
         card_data = json.loads(added.stdout)
         self.assertEqual(card_data['external_id'], external_id)
         self.assertNotIn('ref', card_data)
+        self.assertNotIn('primary_variant_quantity', card_data)
+        self.assertNotIn('show_lowest_unit_price', card_data)
         card_id = card_data['id']
         database = await AsyncDatabase(url).open()
         repo = create_postgres_stores(database)

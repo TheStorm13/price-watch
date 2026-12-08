@@ -23,6 +23,7 @@ vi.mock('../../api/queries', () => ({
   })},
   useCardChart: (_cardId: number, days: number) => { calls.chart(days); return ({ data: { points: [] }, isLoading: state.chartLoading, isError: state.chartError, refetch: vi.fn() }) },
   useCardVariants: () => ({ data: [], isLoading: false, isError: false }),
+  useVariantQuantity: () => ({ mutateAsync: vi.fn() }),
   useVariantTracking: () => ({ isPending: false }),
   useUpdateCard: () => ({ isPending: false }), useDeleteCard: () => ({}),
 }))

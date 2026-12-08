@@ -8,11 +8,11 @@ async function choose(page: Page, name: string, value: string) {
   await expect(page.getByRole('combobox', { name, exact: true })).toHaveAttribute('aria-expanded', 'false')
 }
 /** Equal one-day intervals keep time-weighted fixture metrics stable as dates advance. */
-function fixtureCard(externalId: string, marketplace: string, prices: number[], tag: string) {
+function fixtureCard(externalId: string, marketplace: string, prices: number[], tag: string, quantity = 1, trackingEnabled = false) {
   return { externalId, marketplace, title: `Fixture товар ${externalId}`, url: null, imageUrl: null,
     tags: [tag], createdAt: '2026-10-01T12:00:00Z', dealsEnabled: true,
     primaryExternalId: marketplace==='wildberries'?`${externalId}:1`:externalId,
-    variants:[{externalId:marketplace==='wildberries'?`${externalId}:1`:externalId,url:null,history: prices.map((price, index) => ({ price: String(price), availability: 'in_stock', observedAt: new Date(Date.now() - (prices.length - index) * 86400000).toISOString() })) }] }
+    variants:[{quantity,trackingEnabled,externalId:marketplace==='wildberries'?`${externalId}:1`:externalId,url:null,history: prices.map((price, index) => ({ price: String(price), availability: 'in_stock', observedAt: new Date(Date.now() - (prices.length - index) * 86400000).toISOString() })) }] }
 }
 async function importFixture(page: Page, document: object) {
   await page.getByRole('button', { name: 'Настройки', exact: true }).click()
@@ -65,7 +65,11 @@ test('границы папки, теги и одинаковые интерва
   page.on('pageerror', error => errors.push(error.message))
   await page.setViewportSize({ width: 1536, height: 1000 })
   await page.goto('/cards')
-  const representative = fixtureCard('901', 'ozon', [100, 70], 'Очень длинный тег представителя группы')
+  const representative = {
+    ...fixtureCard('901', 'ozon', [100, 70], 'Очень длинный тег представителя группы', 4),
+    showLowestUnitPrice: true,
+  }
+  representative.variants.push(fixtureCard('1901', 'ozon', [90], 'tracked', 8, true).variants[0])
   representative.tags.push('Ещё один длинный тег для проверки ширины')
   const name = 'Fixture группа с длинным названием для проверки переноса текста'
   await importFixture(page, { version: 3, cards: [representative,
@@ -78,6 +82,8 @@ test('границы папки, теги и одинаковые интерва
   const group = page.locator('.cards-table__group').filter({ hasText: name })
   const toggle = group.locator('.product-group__toggle')
   await expect(group).toContainText('Группа · 2 из 2 товаров')
+  await expect(group.locator('td').nth(3)).toContainText('90 ₽')
+  await expect(group.locator('td').nth(3)).toContainText('11,25 ₽/шт')
   await expect(group.locator('time')).toHaveCount(0)
   await expect(group.locator('.tag')).toHaveText(representative.tags)
   const empty = page.locator('.cards-table__group').filter({ hasText: 'Fixture пустая группа' })
@@ -102,6 +108,7 @@ test('границы папки, теги и одинаковые интерва
     await page.keyboard.press('Enter')
     await expect(toggle).toHaveAttribute('aria-expanded', 'false')
     await expect(group).toHaveAttribute('data-block-end', 'true')
+    await expect(group.getByText('11,25 ₽/шт', { exact: true })).toBeVisible()
     await expect(page.locator('.cards-table__nested')).toHaveCount(0)
     await expect(group.locator('td').first()).toHaveCSS('border-bottom-left-radius', '10px')
     await page.keyboard.press('Enter')
@@ -111,6 +118,9 @@ test('границы папки, теги и одинаковые интерва
   const gridGroup = page.locator('.cards-grid__group').filter({ hasText: name })
   await expect(gridGroup.locator('time')).toHaveCount(0)
   await expect(gridGroup.locator('.tag')).toHaveText(representative.tags)
+  await expect(gridGroup.getByText('11,25 ₽/шт', { exact: true })).toBeVisible()
+  const tile = page.locator('.cards-grid__item').filter({ hasText: 'Fixture товар 901' })
+  await expect(tile.getByText('11,25 ₽/шт', { exact: true })).toBeVisible()
   const nested = page.locator('.virtual-grid-row[data-group-member][data-block-end]')
   await expect(nested.locator('.cards-grid')).toHaveCSS('border-bottom-left-radius', '10px')
   await expect(nested).toHaveCSS('padding-bottom', '8px')
