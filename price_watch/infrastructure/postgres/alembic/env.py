@@ -9,7 +9,7 @@ from price_watch.infrastructure.postgres.models import Base
 
 config = context.config
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 database_url = config.get_main_option("sqlalchemy.url") or os.environ.get("DATABASE_URL")
 if not database_url:
