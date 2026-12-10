@@ -2,7 +2,7 @@
 
 - Статус: **Accepted** — план одобрен пользователем 2026-11-08; реализация в работе.
 - Дата: 2026-11-08.
-- Рабочий контекст и проверки: [shared-request-dispatcher](../../openspec/changes/shared-request-dispatcher/spec.md).
+- Итог и проверки: [shared-request-dispatcher](../../openspec/changes/archive/2026-12-10-shared-request-dispatcher/spec.md).
 - Заменяет только concurrency/rate policy [ADR0006](0006-ozon-session-json-transport.md), [ADR0009](0009-wildberries-size-and-wallet-price.md) и [ADR0014](0014-ozon-unpaced-async-concurrency.md); ценовые и identity контракты сохраняются.
 
 ## Контекст

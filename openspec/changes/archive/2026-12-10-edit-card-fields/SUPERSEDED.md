@@ -1,0 +1,1 @@
+Заменено согласованным [track-product-variants](../2026-11-03-track-product-variants/specs/product-variants/spec.md), влитым в `3c6aae5`. Панель «Изменить» вошла в работу над вариантами. Действующие требования описаны в [desktop-ui-layout](../../../specs/desktop-ui-layout/spec.md) и [product-variants](../../../specs/product-variants/spec.md).

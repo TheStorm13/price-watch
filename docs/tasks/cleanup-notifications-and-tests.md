@@ -6,7 +6,7 @@
 
 ## Plan
 
-See openspec/changes/cleanup-notifications-and-tests/{proposal,design,tasks}.md and its delta specs. Remove the complete notification subsystem while preserving terminal collection catalog refresh; correct footer styles locally; replace screenshot acceptance with automatic assertions and remove proven duplicate tests only.
+See the archived [proposal](../../openspec/changes/archive/2026-12-10-cleanup-notifications-and-tests/proposal.md), [design](../../openspec/changes/archive/2026-12-10-cleanup-notifications-and-tests/design.md), [tasks](../../openspec/changes/archive/2026-12-10-cleanup-notifications-and-tests/tasks.md) and delta specs. Remove the complete notification subsystem while preserving terminal collection catalog refresh; correct footer styles locally; replace screenshot acceptance with automatic assertions and remove proven duplicate tests only.
 
 ## Evidence and retained items
 
