@@ -1,0 +1,1 @@
+Демо влито в `168f31f`. Изолированный режим заменён основным боковым меню в `34e0ffb` и закрыт как часть [adopt-catalog-sidebar](../2026-11-06-adopt-catalog-sidebar/proposal.md) в `72a1356`. Действующие требования описаны в [catalog-sidebar](../../../specs/catalog-sidebar/spec.md).

@@ -2,7 +2,7 @@
 
 - Статус: Accepted (одобрено пользователем 2026-11-09).
 - Дата: 2026-11-08.
-- План и критерии: [cached-product-thumbnails](../../openspec/changes/cached-product-thumbnails/spec.md).
+- Итог и проверки: [cached-product-thumbnails](../../openspec/changes/archive/2026-12-10-cached-product-thumbnails/spec.md).
 
 ## Контекст
 
