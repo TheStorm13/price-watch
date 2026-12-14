@@ -11,7 +11,7 @@
 
 Подробности: [спецификация](docs/SPECIFICATION.md) и
 [план реализации](docs/tasks/initial-implementation/plan.md). Найденные задачи для следующих
-версий записаны в [backlog](docs/BACKLOG.md).
+версий записаны в [backlog](backlog/tasks).
 
 Рабочий процесс разработки: [vibe-flow](docs/guide/WORKFLOW.md).
 [Планы и отчёты задач](docs/tasks/README.md) сохранены вместе с вложениями.
