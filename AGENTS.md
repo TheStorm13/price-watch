@@ -23,11 +23,11 @@ Chrome collection, CLI, and database-free single-product JSON mode.
 
 ## Backlog and project documentation
 
-- `docs/BACKLOG.md` is the project's independent list of future work, outside
-  the flow's spec/archive lifecycle. Read entries relevant to the current task;
-  an entry is not authorization to implement it. After acceptance, update only
-  the entry for the completed task. Add new ideas when the user requests it.
-  Preserve unrelated user edits and keep them out of task commits.
+- Backlog.md cards in `backlog/tasks/` track future work outside the
+  OpenSpec lifecycle. Read relevant cards in that directory or through the
+  Backlog.md CLI. A card is not authorization to implement it. After acceptance,
+  update only the card for the completed task. Add new ideas when the user
+  requests it. Preserve unrelated user edits and keep them out of task commits.
 - Existing plans, reports and their attachments live in `docs/tasks/`. Preserve
   their contents and agreed decisions; do not rewrite them into the new format
   or re-audit them as part of workflow setup. New task context and tracking live

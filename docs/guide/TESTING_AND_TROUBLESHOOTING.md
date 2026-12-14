@@ -160,7 +160,7 @@ HTTP 401/403/429, HTML/маркер проверки или неверный а�
 peak fetch evaluations и retries; не содержит cookies, bodies и заголовки.
 Перекрытие fetch evaluations не равно числу физических сетевых соединений.
 Исторические два сбоя Ali N=8 не считаются исправленными этой миграцией:
-[отложенная диагностика](../BACKLOG.md#таймауты-aliexpress-в-эксперименте-с-n8).
+[отложенная диагностика](../../backlog/tasks/task-13%20-%20%D0%A2%D0%B0%D0%B9%D0%BC%D0%B0%D1%83%D1%82%D1%8B-AliExpress-%D0%B2-%D1%8D%D0%BA%D1%81%D0%BF%D0%B5%D1%80%D0%B8%D0%BC%D0%B5%D0%BD%D1%82%D0%B5-%D1%81-N8.md).
 
 ## Проверки JSON-транспорта Ozon, AliExpress и WB
 
