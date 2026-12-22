@@ -25,6 +25,7 @@ export function formatRelativeTime(value: string | null): string {
 export const availabilityLabel: Record<Availability, string> = {
   in_stock: 'В наличии',
   out_of_stock: 'Нет в наличии',
+  not_found: 'Нет товара',
   unknown: 'Неизвестно',
 }
 

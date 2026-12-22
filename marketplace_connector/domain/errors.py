@@ -15,6 +15,10 @@ class ProductNotFound(ConnectorError):
     pass
 
 
+class ArticleNotFound(ProductNotFound):
+    pass
+
+
 class AuthenticationRequired(ConnectorError):
     pass
 

@@ -120,6 +120,17 @@ class WildberriesBrowserTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.navigations,['https://www.wildberries.ru/'])
         self.assertEqual(await self.client._transport.page.evaluate('__priceWatchWbRequests.size'),0)
 
+    async def test_missing_article_does_not_retry_or_break_next_request(self):
+        from marketplace_connector.domain.errors import ArticleNotFound
+
+        self.detail_body = '{"products":[]}'
+        with self.assertRaises(ArticleNotFound):
+            await fetch_with_retry(self.card, marketplace='wildberries')
+        self.assertEqual(self.counts['detail'], 1)
+        self.detail_body = None
+        self.assertEqual(str((await self.card()).price), '1024.00')
+        self.assertEqual(self.counts['detail'], 2)
+
     async def test_hundred_http_requests_admitted_and_101_waits(self):
         from urllib.parse import parse_qs, urlsplit
         entered, release = asyncio.Event(), asyncio.Event()

@@ -104,6 +104,56 @@ class WildberriesIntegrationTests(unittest.IsolatedAsyncioTestCase):
         errors=(await self.client.get(f'/api/runs/{run.run_id}')).json()['errors']
         self.assertIn('ответ другого товара',errors[0]['message'])
 
+    async def test_missing_article_and_reappearance_preserve_previous_price(self):
+        from marketplace_connector.domain.errors import ArticleNotFound
+        from price_watch.worker import CollectionWorker
+
+        article = REF.split(':')[0]
+        card = await self.stores.cards.add_card('wildberries', article)
+        transport = MagicMock(fetch=AsyncMock(side_effect=ArticleNotFound(article)))
+        connector = AsyncWildberriesClient('/tmp/unused-wb-missing')
+
+        @asynccontextmanager
+        async def session():
+            yield
+
+        @asynccontextmanager
+        async def request():
+            yield transport
+
+        connector.collection_session = session
+        connector._request_session = request
+
+        async def factory(run):
+            return ConnectorRegistry([WildberriesConnector(connector)])
+
+        worker = CollectionWorker(self.stores.runs, factory, execution=self.stores.runs)
+
+        async def collect(expected_status, expected_price):
+            queued = await self.client.post('/api/runs', json={'cardId': card.id})
+            self.assertEqual(queued.status_code, 202, queued.text)
+            self.assertTrue(await worker.run_once())
+            view = (await self.client.get(f'/api/cards/{card.id}')).json()
+            self.assertEqual((view['currentAvailability'], view['currentPrice']), (expected_status, expected_price))
+
+        await collect('not_found', None)
+        transport.fetch.assert_awaited_once_with(article)
+        transport.fetch.side_effect = None
+        transport.fetch.return_value = RAW
+        await collect('in_stock', '1024.00')
+        transport.fetch.side_effect = ArticleNotFound(article)
+        transport.fetch.reset_mock()
+        await collect('not_found', None)
+        await collect('not_found', None)
+        self.assertEqual(transport.fetch.await_count, 2)
+        exported = await self.client.get('/api/cards/export')
+        self.assertEqual(exported.status_code, 200, exported.text)
+        history = exported.json()['cards'][0]['variants']
+        self.assertEqual(sorted((p['availability'], p['price']) for v in history for p in v['history']),
+                         [('in_stock', '1024.00'), ('not_found', None), ('not_found', None)])
+        imported = await self.client.post('/api/cards/import', json=exported.json())
+        self.assertEqual(imported.status_code, 200, imported.text)
+
     async def test_direct_cli_and_queued_worker_share_one_price_and_history(self):
         import asyncio
         import subprocess

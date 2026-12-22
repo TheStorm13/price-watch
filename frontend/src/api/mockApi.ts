@@ -574,7 +574,7 @@ export const mockApi = {
   async getChart(cardId: number, days: number) {
     const cutoff=Date.now()-days*86400000
     return delay({ points: history.filter((h) => h.cardId === cardId && Date.parse(h.observedAt) >= cutoff)
-      .toSorted((a,b) => Date.parse(a.observedAt)-Date.parse(b.observedAt)).map((h) => h.availability === 'out_of_stock' ? {...h,price:null} : h) })
+      .toSorted((a,b) => Date.parse(a.observedAt)-Date.parse(b.observedAt)).map((h) => (h.availability === 'out_of_stock' || h.availability === 'not_found') ? {...h,price:null} : h) })
   },
 
   async listRuns() {

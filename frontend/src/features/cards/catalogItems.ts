@@ -19,7 +19,7 @@ export type DisplayItem = {
   kind: 'group'; id: number; title: string; card: TrackedCardView | null; group: ProductGroup
   savings: DecimalString | null; priority: boolean; matchingCardCount: number
 }
-const availabilityRanks = { in_stock: 0, out_of_stock: 1, unknown: 2 }
+const availabilityRanks = { in_stock: 0, out_of_stock: 1, not_found: 2, unknown: 3 }
 const collator = new Intl.Collator('ru', { numeric: true, sensitivity: 'base' })
 
 export function cardItem(card: TrackedCardView, deals: Map<number, Deal>): DisplayItem {
@@ -36,7 +36,7 @@ export function compareParticipation(left: DisplayItem, right: DisplayItem): num
 export function compareItems(left: DisplayItem, right: DisplayItem, participationFirst = true): number {
   const availability = (item: DisplayItem) => {
     const status = catalogAvailability(item.card)
-    return status ? availabilityRanks[status] : 3
+    return status ? availabilityRanks[status] : 4
   }
   const order = (participationFirst ? compareParticipation(left, right) : 0)
     || compareNullableMoney(left.savings, right.savings, 'desc')

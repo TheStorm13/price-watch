@@ -1,6 +1,6 @@
 import type { DecimalString } from '../utils/money'
 export type Marketplace = 'ozon' | 'wildberries' | 'aliexpress' | 'yandex-market'
-export type Availability = 'in_stock' | 'out_of_stock' | 'unknown'
+export type Availability = 'in_stock' | 'out_of_stock' | 'not_found' | 'unknown'
 export type RunStatus =
   | 'queued'
   | 'running'

@@ -178,10 +178,10 @@ class PriceHistoryRecord(Base):
     __table_args__ = (
         ForeignKeyConstraint(["card_id", "variant_id"], ["card_variants.card_id", "card_variants.id"], name="history_variant_fk", ondelete="CASCADE", deferrable=True),
         CheckConstraint("price is null or price >= 0", name="price_history_price_check"),
-        CheckConstraint("availability <> 'out_of_stock' or price is null",
+        CheckConstraint("availability not in ('out_of_stock', 'not_found') or price is null",
                         name="price_history_unavailable_price_check"),
         CheckConstraint(
-            "availability in ('in_stock', 'out_of_stock', 'unknown')",
+            "availability in ('in_stock', 'out_of_stock', 'not_found', 'unknown')",
             name="price_history_availability_check",
         ),
         Index(

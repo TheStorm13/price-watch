@@ -5,6 +5,27 @@ from marketplace_connector.connectors.wildberries.transport import WildberriesTr
 
 
 class WildberriesTransportTests(unittest.IsolatedAsyncioTestCase):
+    async def test_empty_product_list_requires_valid_detail_context(self):
+        from unittest.mock import AsyncMock, MagicMock
+        from marketplace_connector.connectors.wildberries.transport import ArticleState
+        from marketplace_connector.domain.errors import ArticleNotFound, MarketplaceSchemaChanged
+
+        transport = WildberriesTransport(None, None)
+        for data, currency, error in (
+            ({'products': []}, 'rub', ArticleNotFound),
+            ({'products': []}, 'usd', MarketplaceSchemaChanged),
+            ({}, 'rub', MarketplaceSchemaChanged),
+            ({'products': [{'id': 2}]}, 'rub', MarketplaceSchemaChanged),
+            ({'products': [{'id': 1}]}, 'rub', None),
+        ):
+            with self.subTest(data=data, currency=currency):
+                response = MagicMock(status=200, headers={'content-type': 'application/json'},
+                                     url=f'https://www.wildberries.ru/cards/v4/detail?nm=1&curr={currency}',
+                                     json=AsyncMock(return_value=data))
+                state = ArticleState()
+                await transport._inspect(response, 'detail', '1', state, 0)
+                self.assertIs(type(state.fatal), error or type(None))
+
     async def test_drain_removes_completed_snapshot_without_waiting_for_callbacks(self):
         transport=WildberriesTransport(None,None)
         completed=asyncio.get_running_loop().create_future()

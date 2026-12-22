@@ -14,6 +14,7 @@ describe('formatPrice', () => {
 describe('availabilityLabel', () => {
   it('содержит пользовательские подписи', () => {
     expect(availabilityLabel.in_stock).toBe('В наличии')
+    expect(availabilityLabel.not_found).toBe('Нет товара')
     expect(availabilityLabel.out_of_stock).toBe('Нет в наличии')
   })
 })
