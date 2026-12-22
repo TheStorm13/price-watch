@@ -14,7 +14,7 @@ from urllib.parse import urlparse
 from playwright.async_api import Error as PlaywrightError
 
 from ...domain.errors import (
-    AgeConfirmationRequired, InvalidProductId, MarketplaceSchemaChanged, MarketplaceUnavailable, ProductNotFound,
+    AgeConfirmationRequired, InvalidProductId, MarketplaceSchemaChanged, MarketplaceUnavailable, ProductNotFound, SessionUnavailable,
 )
 from ...application.collection_policy import MAX_IN_FLIGHT_REQUESTS
 from .json_transport import HOME_URL, OzonJsonTransport
@@ -186,7 +186,7 @@ class AsyncOzonClient:
                 return
             logger.warning("Ozon запросил проверку для артикула %s", article)
             if (self.headless or self.virtual_display) and self.session._async_process is not None:
-                raise MarketplaceUnavailable(
+                raise SessionUnavailable(
                     "Ozon запросил ручную проверку. Откройте Chrome кнопкой в приложении, "
                     "пройдите проверку на Ozon и повторите сбор."
                 )
@@ -198,7 +198,7 @@ class AsyncOzonClient:
             response = await page.reload(wait_until="domcontentloaded", timeout=90_000)
             if (not await self._wait_for_antibot_async(page)
                     or response is not None and isinstance(response.status, int) and response.status >= 400):
-                raise MarketplaceUnavailable(
+                raise SessionUnavailable(
                     "Ozon не пропустил проверку после подтверждения пользователя"
                 )
 

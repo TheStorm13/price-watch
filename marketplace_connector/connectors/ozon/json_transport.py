@@ -17,7 +17,7 @@ from uuid import uuid4
 from playwright.async_api import Error as PlaywrightError
 
 from ...application.collection_policy import MAX_IN_FLIGHT_REQUESTS
-from ...domain.errors import MarketplaceSchemaChanged, MarketplaceUnavailable, RateLimited
+from ...domain.errors import MarketplaceSchemaChanged, MarketplaceUnavailable, RateLimited, SessionUnavailable
 from ...application.request_pool import RequestPool
 from ...domain.errors import UnsafeBrowserTeardown
 
@@ -120,10 +120,10 @@ class OzonJsonTransport:
         self._owners.add(owner)
         try:
             if self._closed:
-                raise MarketplaceUnavailable("Сеанс Ozon закрыт")
+                raise SessionUnavailable("Сеанс Ozon закрыт")
             if (self._bootstrap is not None and self._bootstrap.done()
                     and not self._bootstrap.cancelled()
-                    and isinstance(self._bootstrap.exception(), MarketplaceUnavailable)):
+                    and type(self._bootstrap.exception()) is MarketplaceUnavailable):
                 # A later application attempt may retry temporary preparation.
                 # Existing waiters still observe their original failed task.
                 self._bootstrap = None
@@ -179,7 +179,7 @@ class OzonJsonTransport:
 
     @staticmethod
     def _access_error():
-        return MarketplaceUnavailable(
+        return SessionUnavailable(
             "Ozon отклонил доступ после восстановления сессии. "
             "Откройте Chrome, проверьте доступ к Ozon и повторите сбор."
         )
@@ -189,7 +189,7 @@ class OzonJsonTransport:
             async with self._condition:
                 while True:
                     if self._closed:
-                        raise MarketplaceUnavailable("Сеанс Ozon закрыт")
+                        raise SessionUnavailable("Сеанс Ozon закрыт")
                     if self._failure:
                         raise self._failure
                     remaining = max(0.0, self._cooldown - asyncio.get_running_loop().time())
@@ -264,7 +264,7 @@ class OzonJsonTransport:
             await self.prepare_page(self.page)
             self._generation += 1
         except (PlaywrightError, TimeoutError) as exc:
-            self._failure = MarketplaceUnavailable("Не удалось восстановить сессию Ozon")
+            self._failure = SessionUnavailable("Не удалось восстановить сессию Ozon")
             raise self._failure from exc
         except Exception as exc:
             self._failure = exc
@@ -293,7 +293,7 @@ class OzonJsonTransport:
             try:
                 await asyncio.wait_for(self.page.evaluate(ABORT_SCRIPT, request_id), timeout=2)
             except (PlaywrightError, TimeoutError):
-                self._failure = MarketplaceUnavailable("Страница Ozon не отвечает; повторите сбор")
+                self._failure = SessionUnavailable("Страница Ozon не отвечает; повторите сбор")
                 try:
                     await self.page.close()
                 except PlaywrightError as exc:

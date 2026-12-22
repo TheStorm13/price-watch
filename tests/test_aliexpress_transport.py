@@ -1,10 +1,13 @@
 """AliExpress transport policy using synthetic responses and cancellable fetches."""
 import asyncio
 import unittest
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 from pathlib import Path
 from marketplace_connector.connectors.aliexpress.json_transport import AliExpressJsonTransport, API_PATH, HOME_URL
 from marketplace_connector.domain.errors import MarketplaceSchemaChanged, MarketplaceUnavailable, RateLimited, InvalidProductId
+from marketplace_connector.application.retry import fetch_with_retry
+from marketplace_connector.connectors.aliexpress import json_transport
+from marketplace_connector.domain.errors import SessionUnavailable, UnsafeBrowserTeardown
 from tests.test_ozon_json_transport import FakePage
 
 REF = '1005009868651525:12000061135122688'
@@ -21,6 +24,47 @@ class AliExpressTransportTests(unittest.IsolatedAsyncioTestCase):
         transport = AliExpressJsonTransport(MagicMock(new_page=AsyncMock(return_value=page)), prepare or AsyncMock(), **kwargs)
         self.addAsyncCleanup(transport.close)
         return transport, page
+
+    async def test_stalled_page_stops_active_and_queued_requests_once(self):
+        transport, page = await self.transport(max_in_flight_requests=2)
+        async def stalled(*args):
+            await asyncio.Event().wait()
+
+        page.evaluate = AsyncMock(side_effect=stalled)
+        with patch.object(json_transport, 'PROBE_INTERVAL', .01), patch.object(json_transport, 'PROBE_TIMEOUT', .02):
+            tasks = [fetch_with_retry(lambda: transport.fetch(REF)) for _ in range(4)]
+            outcomes = await asyncio.wait_for(asyncio.gather(*tasks, return_exceptions=True), .8)
+        self.assertTrue(all(isinstance(error, SessionUnavailable) for error in outcomes))
+        page.close.assert_awaited_once()
+        self.assertEqual(page.evaluate.await_count, 4)
+        self.assertEqual(transport.pool.in_flight, 0)
+
+    async def test_responsive_page_can_finish_slow_http(self):
+        transport, page = await self.transport()
+        async def evaluate(script, *args):
+            if script == 'true':
+                return True
+            await asyncio.sleep(.05)
+            return response()
+
+        page.evaluate = AsyncMock(side_effect=evaluate)
+        with patch.object(json_transport, 'PROBE_INTERVAL', .01):
+            self.assertEqual(await transport.fetch(REF), RAW)
+        page.evaluate.assert_any_await('true')
+        page.close.assert_not_awaited()
+
+    async def test_unconfirmed_close_stops_run(self):
+        transport, page = await self.transport()
+        async def stalled(*args):
+            await asyncio.Event().wait()
+
+        page.evaluate = stalled
+        page.close.side_effect = TimeoutError()
+        with patch.object(json_transport, 'PROBE_INTERVAL', .01), patch.object(json_transport, 'PROBE_TIMEOUT', .01):
+            with self.assertRaises(UnsafeBrowserTeardown):
+                await asyncio.wait_for(transport.fetch(REF), .8)
+        with self.assertRaises(UnsafeBrowserTeardown):
+            await transport.close()
 
     async def test_five_overlap_exact_identity_and_independent_cancel(self):
         entered, release = asyncio.Event(), asyncio.Event()

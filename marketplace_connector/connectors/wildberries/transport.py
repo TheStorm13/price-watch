@@ -15,7 +15,7 @@ from uuid import uuid4
 from playwright.async_api import Error as PlaywrightError
 
 from ...application.collection_policy import MAX_IN_FLIGHT_REQUESTS
-from ...domain.errors import MarketplaceSchemaChanged, MarketplaceUnavailable, RateLimited, UnsafeBrowserTeardown
+from ...domain.errors import MarketplaceSchemaChanged, MarketplaceUnavailable, RateLimited, SessionUnavailable, UnsafeBrowserTeardown
 from .identity import WildberriesRef
 
 HOME_URL = 'https://www.wildberries.ru/'
@@ -154,7 +154,7 @@ class WildberriesTransport:
                         # queue; recovery cannot wait for its parent Promise.
                         self._recovery = asyncio.create_task(self._recover())
                     elif generation == self._generation and generation > 0:
-                        self._failure = MarketplaceUnavailable('WB отклонил доступ после восстановления сессии')
+                        self._failure = SessionUnavailable('WB отклонил доступ после восстановления сессии')
                         await self._stop_page()
                 return
             if 'application/json' not in response.headers.get('content-type', '').lower():
@@ -255,10 +255,10 @@ class WildberriesTransport:
             if self._failure:
                 raise self._failure
             if self._closed:
-                raise MarketplaceUnavailable('Сеанс WB закрыт')
+                raise SessionUnavailable('Сеанс WB закрыт')
             if (self._bootstrap is not None and self._bootstrap.done()
                     and not self._bootstrap.cancelled()
-                    and isinstance(self._bootstrap.exception(), MarketplaceUnavailable)):
+                    and type(self._bootstrap.exception()) is MarketplaceUnavailable):
                 self._bootstrap = None
             if self._bootstrap is None:
                 self._bootstrap = asyncio.create_task(self._start())
@@ -328,7 +328,7 @@ class WildberriesTransport:
                 if self._failure:
                     raise self._failure
                 if access and self._generation > 0 and generation == self._generation:
-                    self._failure = MarketplaceUnavailable('WB отклонил доступ после восстановления сессии')
+                    self._failure = SessionUnavailable('WB отклонил доступ после восстановления сессии')
                     # Fatal stage failure: stopping its page drains every queued
                     # native helper before any later marketplace can start.
                     await self._stop_page()

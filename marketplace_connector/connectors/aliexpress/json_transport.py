@@ -6,6 +6,7 @@ The dispatch policy is local: it is not a published AliExpress rate limit.
 from __future__ import annotations
 
 import asyncio
+import logging
 import math
 from contextlib import suppress
 from datetime import datetime, timezone
@@ -15,13 +16,16 @@ from uuid import uuid4
 
 from playwright.async_api import Error as PlaywrightError
 
-from ...domain.errors import MarketplaceSchemaChanged, MarketplaceUnavailable, RateLimited
+from ...domain.errors import MarketplaceSchemaChanged, MarketplaceUnavailable, RateLimited, SessionUnavailable
 from .identity import AliExpressRef
 from ...application.request_pool import RequestPool
 from ...domain.errors import UnsafeBrowserTeardown
 from ...application.collection_policy import MAX_IN_FLIGHT_REQUESTS
 
 
+logger = logging.getLogger(__name__)
+PROBE_INTERVAL = 2.0
+PROBE_TIMEOUT = 2.0
 HOME_URL = "https://aliexpress.ru/"
 API_PATH = "/aer-jsonapi/v1/bx/pdp/web/productData"
 
@@ -103,6 +107,8 @@ class AliExpressJsonTransport:
         self._failure = None
         self._closed = False
         self._owners = set()
+        self._probe = None
+        self._shutdown = None
 
     async def _start(self):
         try:
@@ -122,10 +128,10 @@ class AliExpressJsonTransport:
         self._owners.add(owner)
         try:
             if self._closed:
-                raise MarketplaceUnavailable("Сеанс AliExpress закрыт")
+                raise SessionUnavailable("Сеанс AliExpress закрыт")
             if (self._bootstrap is not None and self._bootstrap.done()
                     and not self._bootstrap.cancelled()
-                    and isinstance(self._bootstrap.exception(), MarketplaceUnavailable)):
+                    and type(self._bootstrap.exception()) is MarketplaceUnavailable):
                 # A later application attempt may retry temporary preparation.
                 # Existing waiters still observe their original failed task.
                 self._bootstrap = None
@@ -182,7 +188,7 @@ class AliExpressJsonTransport:
 
     @staticmethod
     def _access_error():
-        return MarketplaceUnavailable(
+        return SessionUnavailable(
             "AliExpress отклонил доступ после восстановления сессии. "
             "Откройте Chrome, проверьте доступ к AliExpress и повторите сбор."
         )
@@ -192,7 +198,7 @@ class AliExpressJsonTransport:
             async with self._condition:
                 while True:
                     if self._closed:
-                        raise MarketplaceUnavailable("Сеанс AliExpress закрыт")
+                        raise SessionUnavailable("Сеанс AliExpress закрыт")
                     if self._failure:
                         raise self._failure
                     remaining = max(0.0, self._cooldown - asyncio.get_running_loop().time())
@@ -258,7 +264,7 @@ class AliExpressJsonTransport:
             await self.prepare_page(self.page)
             self._generation += 1
         except (PlaywrightError, TimeoutError) as exc:
-            self._failure = MarketplaceUnavailable("Не удалось восстановить сессию AliExpress")
+            self._failure = SessionUnavailable("Не удалось восстановить сессию AliExpress")
             raise self._failure from exc
         except Exception as exc:
             self._failure = exc
@@ -273,13 +279,56 @@ class AliExpressJsonTransport:
         if self._generation <= generation:
             raise MarketplaceUnavailable("AliExpress отклонил доступ. Откройте Chrome, проверьте доступ к AliExpress и повторите сбор.")
 
+    async def _check_renderer(self):
+        # A slow HTTP response still allows the page to execute JavaScript.
+        started = asyncio.get_running_loop().time()
+        for _ in range(2):
+            try:
+                await asyncio.wait_for(self.page.evaluate('true'), PROBE_TIMEOUT)
+                return True
+            except (PlaywrightError, TimeoutError):
+                continue
+        logger.warning('Вкладка AliExpress не отвечает probe_ms=%.0f',
+                       (asyncio.get_running_loop().time() - started) * 1000)
+        return False
+
+    async def _close_unresponsive_page(self):
+        try:
+            await asyncio.wait_for(self.page.close(), timeout=2)
+        except (PlaywrightError, TimeoutError) as exc:
+            self._failure = UnsafeBrowserTeardown("Не подтверждена остановка I/O браузера")
+            raise self._failure from exc
+
+    async def _stop_unresponsive_page(self):
+        if self._shutdown is None:
+            self._failure = SessionUnavailable("Страница AliExpress не отвечает; повторите сбор")
+            self._shutdown = asyncio.create_task(self._close_unresponsive_page())
+        await asyncio.shield(self._shutdown)
+
+    async def _wait_evaluation(self, evaluation):
+        async with asyncio.timeout(self.request_timeout + 2):
+            while True:
+                done, _ = await asyncio.wait([evaluation], timeout=PROBE_INTERVAL)
+                if done:
+                    return evaluation.result()
+                if self._probe is None or self._probe.done():
+                    self._probe = asyncio.create_task(self._check_renderer())
+                probe = self._probe
+                done, _ = await asyncio.wait([evaluation, probe], return_when=asyncio.FIRST_COMPLETED)
+                if evaluation in done:
+                    return evaluation.result()
+                if not probe.result():
+                    break
+        await self._stop_unresponsive_page()
+        raise self._failure
+
     async def _evaluate(self, url):
         request_id = uuid4().hex
         evaluation = asyncio.create_task(self.page.evaluate(FETCH_SCRIPT, {
             "url": url, "id": request_id, "timeoutMs": self.request_timeout * 1000,
         }))
         try:
-            result = await asyncio.wait_for(asyncio.shield(evaluation), self.request_timeout + 2)
+            result = await self._wait_evaluation(evaluation)
             if not isinstance(result, dict):
                 raise MarketplaceSchemaChanged("Некорректный результат браузерного запроса AliExpress")
             return result
@@ -287,19 +336,20 @@ class AliExpressJsonTransport:
             try:
                 await asyncio.wait_for(self.page.evaluate(ABORT_SCRIPT, request_id), timeout=2)
             except (PlaywrightError, TimeoutError):
-                self._failure = MarketplaceUnavailable("Страница AliExpress не отвечает; повторите сбор")
-                try:
-                    await self.page.close()
-                except PlaywrightError as exc:
-                    raise UnsafeBrowserTeardown("Не подтверждена остановка I/O браузера") from exc
-            finally:
-                evaluation.cancel()
-                await asyncio.gather(evaluation, return_exceptions=True)
+                await self._stop_unresponsive_page()
             if asyncio.current_task().cancelling():
                 raise
+            if self._failure:
+                raise self._failure
             return {"error": "timeout"}
         except PlaywrightError:
+            if self._failure:
+                raise self._failure
             return {"error": "network"}
+        finally:
+            if not evaluation.done():
+                evaluation.cancel()
+            await asyncio.gather(evaluation, return_exceptions=True)
 
     @staticmethod
     def _retrieve_exception(task):
@@ -314,11 +364,13 @@ class AliExpressJsonTransport:
             self._condition.notify_all()
         tasks = set(self._owners)
         tasks.discard(asyncio.current_task())
-        tasks.update(task for task in (self._bootstrap, self._recovery) if task is not None)
+        tasks.update(task for task in (self._bootstrap, self._recovery, self._probe) if task is not None)
         for task in tasks:
             if not task.done():
                 task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
-        if self.page is not None:
+        if self._shutdown is not None:
+            await self._shutdown
+        elif self.page is not None:
             with suppress(PlaywrightError):
                 await self.page.close()

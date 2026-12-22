@@ -79,9 +79,7 @@ async ({id, nmId, timeoutMs}) => {
         }
     };
     try {
-        const w = window.wb;
-        if (!w?.user?.getXinfo || !w.user.getUserGrade || !w.user.setDiscountForUnAuth || !w.xnm?.getXnmProducts)
-            fail('Изменилась схема runtime WB');
+        const w = window.__priceWatchWbServices;
         // Share profile/wallet initialization, never a whole-product lock.
         const wallet = globalThis.__priceWatchWbWallet ??= {
             generation: globalThis.__priceWatchWbWalletStarting(), promise: null
