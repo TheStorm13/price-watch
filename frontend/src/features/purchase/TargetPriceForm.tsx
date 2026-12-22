@@ -28,7 +28,7 @@ export function TargetPriceForm({ card }: { card: TrackedCardView }) {
         <FieldDescription id="target-price-hint">Цена для главного варианта. Звезда появится, когда товар в наличии и стоит не больше этой суммы. Очистите поле, чтобы убрать цель.</FieldDescription>
         {error ? <FieldError id="target-price-error">{error}</FieldError> : null}
       </Field>
-      {!assessment?.historyEligible ? <FieldDescription>Для условий по диапазону и доле выгоды нужна история больше 30 дней. Целевая цена работает сразу.</FieldDescription> : null}
+      {!assessment?.historyEligible ? <FieldDescription>Для условий по диапазону и доле выгоды нужна история больше 14 суток. Целевая цена работает сразу.</FieldDescription> : null}
       <Button variant="outline" type="submit" disabled={save.isPending}>Сохранить целевую цену</Button>
     </FieldGroup></form>
   </section>

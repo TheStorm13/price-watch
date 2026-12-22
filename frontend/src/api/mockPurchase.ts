@@ -10,7 +10,7 @@ export function validatePurchaseMoney(value: string | null, allowZero = false) {
 export function mockAssessment(input: { price: string | null; availability: Availability | null; minimum: string | null;
   maximum: string | null; average: string | null; target: string | null; historyStartedAt: string | null; asOf: number }, settings: PurchaseSettings): PurchaseAssessment {
   const { price, availability, minimum, maximum, average, target, historyStartedAt, asOf } = input
-  const historyEligible = historyStartedAt !== null && asOf - Date.parse(historyStartedAt) > 30 * 86400000
+  const historyEligible = historyStartedAt !== null && asOf - Date.parse(historyStartedAt) > 14 * 86400000
   let threshold: string | null = null
   if (average !== null && minimum !== null && compareMoney(average, minimum) > 0 && settings.historicalSavingsShare !== null) {
     const [gap, gs] = decimalParts(subtractMoney(average, minimum))

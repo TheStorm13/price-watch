@@ -32,12 +32,19 @@ class PurchaseCriteriaTests(unittest.TestCase):
         self.assertEqual(result['matches'], ['small_range', 'target_price', 'historical_savings_share'])
         self.assertTrue(result['is_match'])
 
-    def test_strict_month_and_goal_without_history(self):
-        for start in [None, NOW-timedelta(days=30), NOW-timedelta(days=30)+timedelta(microseconds=1)]:
-            result = self.assess(history_started_at=start, target=Decimal('850'))
-            self.assertFalse(result['history_eligible'])
-            self.assertEqual(result['matches'], ['target_price'])
-        self.assertTrue(self.assess(history_started_at=NOW-timedelta(days=30,microseconds=1))['history_eligible'])
+    def test_strict_two_weeks_and_goal_without_history(self):
+        cutoff = NOW - timedelta(days=14)
+        tick = timedelta(microseconds=1)
+        settings = PurchaseSettings(Decimal('200'), Decimal('70'))
+        for start in [None, cutoff, cutoff + tick]:
+            with self.subTest(history_started_at=start):
+                result = self.assess(history_started_at=start, target=Decimal('850'), settings=settings)
+                self.assertFalse(result['history_eligible'])
+                self.assertEqual(result['matches'], ['target_price'])
+
+        result = self.assess(history_started_at=cutoff - tick, target=Decimal('850'), settings=settings)
+        self.assertTrue(result['history_eligible'])
+        self.assertEqual(result['matches'], ['small_range', 'target_price', 'historical_savings_share'])
 
     def test_constant_zero_tolerance_and_undefined_share(self):
         result = self.assess(price=Decimal('800'), minimum=Decimal('800'), maximum=Decimal('800'), average=Decimal('800'),
