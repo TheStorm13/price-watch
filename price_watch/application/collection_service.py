@@ -2,6 +2,7 @@
 import asyncio
 import logging
 import traceback
+from time import monotonic
 import sys
 from contextlib import AsyncExitStack, asynccontextmanager
 from datetime import datetime, timezone
@@ -42,6 +43,11 @@ async def _session(manager):
             raise
     else:
         await _cleanup(manager.__aexit__(None, None, None))
+
+
+def _log_stage_end(run_id, marketplace, started):
+    logger.info('Завершён этап run=%s marketplace=%s duration_ms=%.0f',
+                run_id, marketplace, (monotonic() - started) * 1000)
 
 
 class CollectionService:
@@ -101,6 +107,8 @@ class CollectionService:
                         continue
                     await self._repository.set_run_current(lease, group[0])
                     async with AsyncExitStack() as stage:
+                        stage.callback(_log_stage_end, lease.run_id, marketplace, monotonic())
+                        logger.info('Начат этап run=%s marketplace=%s targets=%d', lease.run_id, marketplace, len(group))
                         try:
                             await stage.enter_async_context(_session(self._connectors.get(marketplace).collection_session()))
                         except (LeaseLost, UnsafeBrowserTeardown):

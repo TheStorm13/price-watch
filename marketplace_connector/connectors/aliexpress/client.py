@@ -12,7 +12,7 @@ from urllib.parse import urlparse
 
 from playwright.async_api import Error as PlaywrightError
 
-from ...domain.errors import MarketplaceUnavailable
+from ...domain.errors import MarketplaceUnavailable, SessionUnavailable
 from ...application.collection_policy import MAX_IN_FLIGHT_REQUESTS
 from .json_transport import HOME_URL, AliExpressJsonTransport
 from .models import AliExpressResponse
@@ -167,7 +167,7 @@ class AsyncAliExpressClient:
                 return
             logger.warning("AliExpress запросил проверку для артикула %s", article)
             if self.headless or self.virtual_display:
-                raise MarketplaceUnavailable(
+                raise SessionUnavailable(
                     "AliExpress запросил ручную проверку. Откройте Chrome кнопкой в приложении, "
                     "пройдите проверку на AliExpress и повторите сбор."
                 )
@@ -179,7 +179,7 @@ class AsyncAliExpressClient:
             response = await page.reload(wait_until="domcontentloaded", timeout=90_000)
             if (not await self._wait_for_antibot_async(page)
                     or response is not None and isinstance(response.status, int) and response.status >= 400):
-                raise MarketplaceUnavailable(
+                raise SessionUnavailable(
                     "AliExpress не пропустил проверку после подтверждения пользователя"
                 )
 

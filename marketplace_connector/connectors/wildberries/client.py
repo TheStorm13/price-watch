@@ -1,15 +1,18 @@
 """WB client sharing the run's Chrome owner and challenge lock."""
 import asyncio
 from contextlib import asynccontextmanager
-from urllib.parse import urlsplit
+from pathlib import Path
 
 from playwright.async_api import Error as PlaywrightError
 
 from ...browser.session import ChromeSession
-from ...domain.errors import MarketplaceUnavailable
+from ...domain.errors import MarketplaceUnavailable, SessionUnavailable, UnsupportedStorefront
 from ...ports.challenge import RejectChallengeHandler
 from .identity import WildberriesRef
 from .transport import HOME_URL, WildberriesTransport
+
+
+STOREFRONT_SCRIPT = Path(__file__).with_name('storefront.js').read_text()
 
 
 class AsyncWildberriesClient:
@@ -75,25 +78,29 @@ class AsyncWildberriesClient:
         async with self._request_session() as transport:
             return await transport.fetch(ref.external_id)
 
-    async def _ready(self, page, timeout=15000):
+    async def _ready(self, page):
         try:
-            await page.wait_for_function('!!(window.wb?.user?.getUserGrade && window.wb?.xnm?.getXnmProducts)', timeout=timeout)
-            location = urlsplit(page.url)
-            return location.scheme == 'https' and location.netloc == 'www.wildberries.ru'
-        except PlaywrightError:
+            state = await page.wait_for_function(STOREFRONT_SCRIPT, polling=250, timeout=15000)
+            status = await state.json_value()
+            await state.dispose()
+        except PlaywrightError as exc:
+            raise MarketplaceUnavailable('WB: витрина не загрузилась') from exc
+        if status == 'challenge':
             return False
+        if status != 'ready':
+            raise UnsupportedStorefront('WB: изменился интерфейс витрины, не удалось получить цену')
+        return True
 
     async def _prepare_storefront(self, page, *, force=False):
+        # Navigation also releases native requests paused during recovery.
         await page.goto(HOME_URL, wait_until='domcontentloaded', timeout=90000)
         if not force and await self._ready(page):
             return
         async with self.session.challenge_lock:
-            if not force and await self._ready(page, timeout=1000):
-                return
             if self.session.headless or self.session.virtual_display:
-                raise MarketplaceUnavailable('WB запросил ручную проверку. Откройте Chrome кнопкой в приложении, пройдите проверку Wildberries и повторите сбор.')
+                raise SessionUnavailable('WB запросил ручную проверку. Откройте Chrome кнопкой в приложении, пройдите проверку Wildberries и повторите сбор.')
             await self.challenge_handler.handle_async(self.marketplace,
                 'Wildberries: пройдите проверку на общей вкладке WB в Chrome и нажмите «Проверка пройдена».')
             await page.reload(wait_until='domcontentloaded', timeout=90000)
             if not await self._ready(page):
-                raise MarketplaceUnavailable('WB не пропустил проверку после подтверждения пользователя')
+                raise SessionUnavailable('WB не пропустил проверку после подтверждения пользователя')

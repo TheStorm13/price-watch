@@ -38,8 +38,16 @@ class MarketplaceUnavailable(ConnectorError):
     pass
 
 
+class SessionUnavailable(MarketplaceUnavailable):
+    """Further attempts in this collection session cannot succeed."""
+
+
 class MarketplaceSchemaChanged(ConnectorError):
     pass
+
+
+class UnsupportedStorefront(MarketplaceSchemaChanged):
+    """The loaded storefront lacks the required product services."""
 
 
 class UnknownMarketplace(ConnectorError):

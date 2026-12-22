@@ -7,6 +7,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import AsyncMock
 
+from marketplace_connector.application.retry import fetch_with_retry
+from marketplace_connector.domain.errors import UnsupportedStorefront
 from marketplace_connector.browser.session import ChromeSession
 from marketplace_connector.connectors.wildberries.client import AsyncWildberriesClient
 from marketplace_connector.connectors.wildberries.connector import WildberriesConnector
@@ -17,7 +19,8 @@ from tests.test_wildberries_mapper import FIXTURE, REF
 # The real bridge must explicitly prepare grade before the normalizer gets it.
 HOME = '''<html><script>
 window.testState={discount:0,percent:3,auth:false,gradeCalls:0,xinfoCalls:0,earlyFailures:0};
-window.wb={user:{
+window.wb={spa:{}};
+const services={user:{
  getCurrency:()=> 'RUB',
  getXinfo:async()=>{testState.xinfoCalls++;if(testState.xinfoCalls<=testState.earlyFailures)throw Error('host not initialized');return 'curr=rub&dest=123';},
  getUserGrade:async()=> {
@@ -55,6 +58,11 @@ window.wb={user:{
  },
  getProductColorsByNmIdsAsync:async()=>({})
 }};
+window.rspackChunkwebsite={push:([ids, modules, init])=>init({c:[
+ {exports:{Container:{get:()=>({get:key=>services[key]})}}},
+ {exports:{UserHelperToken:'user',XnmToken:'xnm'}},
+ {exports:services.helpers.url},{exports:services.helpers}
+]})};
 </script></html>'''
 
 
@@ -303,6 +311,19 @@ class WildberriesBrowserTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(RateLimited): await self.card()
         self.assertEqual(self.counts['detail'],1)
 
+    async def test_explicit_manual_challenge_does_not_repeat_navigation(self):
+        self.home = '<html><meta charset="utf-8"><body>Подтвердите, что вы человек</body></html>'
+        with self.assertRaisesRegex(MarketplaceUnavailable, 'ручную проверку'):
+            await asyncio.wait_for(fetch_with_retry(self.card), 3)
+        self.assertEqual(len(self.navigations), 1)
+
+    async def test_loaded_storefront_without_price_services_is_not_a_challenge(self):
+        self.home = HOME.replace('XnmToken', 'MissingToken')
+        with self.assertRaises(UnsupportedStorefront):
+            await asyncio.wait_for(fetch_with_retry(self.card), 3)
+        self.assertEqual(len(self.navigations), 1)
+        self.assertEqual(self.counts['detail'], 0)
+
     async def test_blocked_hidden_no_fake_price(self):
         for status in [403,498]:
             self.detail_status=status
@@ -432,7 +453,7 @@ class WildberriesBrowserTests(unittest.IsolatedAsyncioTestCase):
                         self.client._prepare_storefront, request_timeout=.1)
                 self.home = HOME
                 self.home = self.home.replace('</script>',
-                    f"window.wb.user.{helper}=()=>new Promise(()=>{{}});</script>")
+                    f"services.user.{helper}=()=>new Promise(()=>{{}});</script>")
                 tasks = [asyncio.create_task(self.client.fetch_product_async(str(i))) for i in (1001, 1002)]
                 results = await asyncio.wait_for(asyncio.gather(*tasks, return_exceptions=True), 5)
                 self.assertTrue(all(isinstance(r, UnsafeBrowserTeardown) for r in results), results)

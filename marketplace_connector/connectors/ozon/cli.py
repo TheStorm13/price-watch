@@ -73,7 +73,7 @@ async def _run(args: argparse.Namespace) -> int:
     )
     async with client.collection_session():
         if args.raw:
-            output_text = await fetch_with_retry(lambda: client.fetch_raw_text_async(args.article))
+            output_text = await fetch_with_retry(lambda: client.fetch_raw_text_async(args.article), marketplace='ozon')
         else:
             service = ProductService(ConnectorRegistry([OzonConnector(client)]))
             snapshot = await service.get_product("ozon", args.article)

@@ -56,4 +56,4 @@ class ProductService:
         async def fetch():
             return await connector.get_product(external_id)
 
-        return await fetch_with_retry(fetch)
+        return await fetch_with_retry(fetch, marketplace=marketplace)
