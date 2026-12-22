@@ -4,9 +4,8 @@ from urllib.parse import parse_qs, urlsplit
 
 from ...domain.errors import MarketplaceSchemaChanged, UnsafeBrowserTeardown
 from .mapper import OzonMapper
+from .models import MAX_VARIANTS
 from .parser import OzonProductParser
-
-MAX_VARIANTS = 500
 
 
 def modal_link(value, article):

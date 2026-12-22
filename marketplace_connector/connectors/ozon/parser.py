@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Any, Dict, Mapping, Optional, Union
 from urllib.parse import parse_qs, urlparse
-from ...domain.errors import MarketplaceSchemaChanged, ProductNotFound
+from ...domain.errors import AgeConfirmationRequired, MarketplaceSchemaChanged, ProductNotFound
 from .models import OzonProductData, OzonPrice
 
 JsonObject = Dict[str, Any]
@@ -32,6 +32,11 @@ class OzonProductParser:
         widgets = payload.get("widgetStates")
         if not isinstance(widgets, dict):
             raise MarketplaceSchemaChanged("В ответе Ozon отсутствует widgetStates")
+        if cls._is_age_confirmation(payload, widgets):
+            raise AgeConfirmationRequired(
+                'Ozon требует подтверждения возраста. Откройте карточку товара через '
+                '«Открыть Chrome» в приложении, подтвердите возраст и повторите сбор.'
+            )
         widgets = dict(widgets)
         prefixes = ('webProductHeading-', 'webPrice-', 'webStickyProducts-', 'webCurrentSeller-',
                     'webReviewProductScore-', 'webShortCharacteristics-', 'webAspects-', 'webGallery-')
@@ -41,6 +46,18 @@ class OzonProductParser:
         if cls._is_unavailable_search(payload, widgets, expected_external_id):
             raise ProductNotFound(f"Ozon перенаправил товар {expected_external_id} на поиск")
         price = cls._widget(widgets, "webPrice-")
+        aspects = cls._widget(widgets, "webAspects-")
+        universal = None
+        discovery_error = None
+        if not any(key.startswith("webAspects-") for key in widgets):
+            names = [key for key in widgets if key.startswith("universalAspects-")]
+            if names:
+                try:
+                    if len(names) != 1:
+                        raise MarketplaceSchemaChanged("Неоднозначный список universalAspects Ozon")
+                    universal = cls._decode_widget(widgets[names[0]])
+                except MarketplaceSchemaChanged as exc:
+                    discovery_error = str(exc)
         return OzonProductData(
             requested_id=expected_external_id,
             received_at=collected_at or datetime.now(timezone.utc),
@@ -52,7 +69,9 @@ class OzonProductParser:
             seller=cls._widget(widgets, "webCurrentSeller-"),
             review=cls._widget(widgets, "webReviewProductScore-"),
             characteristics=cls._widget(widgets, "webShortCharacteristics-"),
-            aspects=cls._widget(widgets, "webAspects-"),
+            aspects=aspects,
+            universal_aspects=universal,
+            discovery_error=discovery_error,
             gallery=cls._widget(widgets, "webGallery-"),
             seo_product=cls._ld_product(payload),
         )
@@ -91,6 +110,15 @@ class OzonProductParser:
             if key.startswith(prefix):
                 return cls._decode_widget(value)
         return {}
+
+    @classmethod
+    def _is_age_confirmation(cls, payload: JsonObject, widget_states: JsonObject) -> bool:
+        return (
+            cls._dig(payload, 'pageInfo', 'pageType') == 'pdp'
+            and any(name == 'userAdultModal' or name.startswith('userAdultModal-') for name in widget_states)
+            and not any(name.startswith(('webProductHeading-', 'webPrice-', 'webStickyProducts-'))
+                        for name in widget_states)
+        )
 
     @staticmethod
     def _is_unavailable_search(

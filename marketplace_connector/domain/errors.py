@@ -23,6 +23,10 @@ class ChallengeRequired(ConnectorError):
     pass
 
 
+class AgeConfirmationRequired(ChallengeRequired):
+    """The marketplace requires the user to confirm their age."""
+
+
 class RateLimited(ConnectorError):
     def __init__(self, message: str, retry_after: Optional[float] = None, *, retry_allowed: bool = True):
         super().__init__(message)

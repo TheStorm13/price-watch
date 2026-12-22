@@ -1,0 +1,223 @@
+{
+  "6535922816": {
+    "items": [
+      {
+        "type": "imageAspect",
+        "imageAspect": {
+          "variants": [
+            {
+              "common": {
+                "refreshDeeplink": "/product/kurtka-novatexoutdoor-sever-zimnyaya-45-2795983513/?aspect_start_sku=6535922816&from_sku=6535922816&originSku=6535922816",
+                "isSelected": false,
+                "isOutOfStock": false
+              },
+              "image": {
+                "image": "https://img.test/2795983513.jpg"
+              },
+              "price": {
+                "price": [
+                  {
+                    "text": "999 ₽"
+                  }
+                ]
+              }
+            },
+            {
+              "common": {
+                "refreshDeeplink": "/product/kurtka-novatexoutdoor-malamut-premium-zimnyaya-35-2536285301/?aspect_start_sku=6535922816&from_sku=6535922816&originSku=6535922816",
+                "isSelected": false,
+                "isOutOfStock": false
+              },
+              "image": {
+                "image": "https://img.test/2536285301.jpg"
+              },
+              "price": {
+                "price": [
+                  {
+                    "text": "999 ₽"
+                  }
+                ]
+              }
+            },
+            {
+              "common": {
+                "refreshDeeplink": "/product/kurtka-novatexoutdoor-snegir-zimnyaya-25-6535922816/?aspect_start_sku=6535922816&from_sku=6535922816&originSku=6535922816",
+                "isSelected": true,
+                "isOutOfStock": false
+              },
+              "image": {
+                "image": "https://img.test/6535922816.jpg"
+              },
+              "price": {
+                "price": [
+                  {
+                    "text": "999 ₽"
+                  }
+                ]
+              }
+            }
+          ],
+          "scrollType": "HORIZONTAL"
+        }
+      },
+      {
+        "type": "separator",
+        "separator": {
+          "height": 8
+        }
+      },
+      {
+        "type": "text",
+        "text": {
+          "text": {
+            "type": "tappableText",
+            "tappableText": {
+              "text": {
+                "text": "<span style=\"color: var(--textSecondary);\">Цвет</span> Черный муар"
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "sizeAspect",
+        "sizeAspect": {
+          "variants": [
+            {
+              "common": {
+                "refreshDeeplink": "/product/kurtka-novatexoutdoor-snegir-zimnyaya-25-6535922816/?aspect_start_sku=6535922816&from_sku=6535922816&originSku=6535922816&is_apparel_size_selected=true&size_aspect_base_sku=6535922816",
+                "isSelected": true,
+                "isOutOfStock": false
+              },
+              "text": {
+                "text": "52–54 RU"
+              },
+              "subtext": {
+                "text": "52-54/182-188"
+              }
+            }
+          ],
+          "scrollType": "HORIZONTAL",
+          "moreText": {
+            "text": "Ещё",
+            "textColor": "textSecondary",
+            "trackingInfo": {}
+          },
+          "quantitySizeLines": 2
+        }
+      }
+    ]
+  },
+  "2936650207": {
+    "items": [
+      {
+        "type": "imageAspect",
+        "imageAspect": {
+          "variants": [
+            {
+              "common": {
+                "refreshDeeplink": "/product/kedy-thomas-munz-2936646722/?aspect_start_sku=2936650207&from_sku=2936650207&originSku=2936650207",
+                "isSelected": false,
+                "isOutOfStock": false
+              },
+              "image": {
+                "image": "https://img.test/2936649562.jpg"
+              },
+              "price": {
+                "price": [
+                  {
+                    "text": "999 ₽"
+                  }
+                ]
+              }
+            },
+            {
+              "common": {
+                "refreshDeeplink": "/product/kedy-thomas-munz-2936650207/?aspect_start_sku=2936650207&from_sku=2936650207&originSku=2936650207",
+                "isSelected": true,
+                "isOutOfStock": false
+              },
+              "image": {
+                "image": "https://img.test/2936650207.jpg"
+              },
+              "price": {
+                "price": [
+                  {
+                    "text": "999 ₽"
+                  }
+                ]
+              }
+            }
+          ],
+          "scrollType": "HORIZONTAL"
+        }
+      },
+      {
+        "type": "sizeAspect",
+        "sizeAspect": {
+          "variants": [
+            {
+              "common": {
+                "refreshDeeplink": "/product/kedy-thomas-munz-2936649523/?aspect_start_sku=2936650207&from_sku=2936650207&originSku=2936650207&is_apparel_size_selected=true&size_aspect_base_sku=2936649523",
+                "isSelected": false,
+                "isOutOfStock": false
+              },
+              "text": {
+                "text": "40 RU"
+              },
+              "subtext": {
+                "text": "40"
+              }
+            },
+            {
+              "common": {
+                "refreshDeeplink": "/product/kedy-thomas-munz-2936649566/?aspect_start_sku=2936650207&from_sku=2936650207&originSku=2936650207&is_apparel_size_selected=true&size_aspect_base_sku=2936649566",
+                "isSelected": false,
+                "isOutOfStock": false
+              },
+              "text": {
+                "text": "41 RU"
+              },
+              "subtext": {
+                "text": "41"
+              }
+            },
+            {
+              "common": {
+                "refreshDeeplink": "/product/kedy-thomas-munz-2936650207/?aspect_start_sku=2936650207&from_sku=2936650207&originSku=2936650207&is_apparel_size_selected=true&size_aspect_base_sku=2936650207",
+                "isSelected": false,
+                "isOutOfStock": false
+              },
+              "text": {
+                "text": "42 RU"
+              },
+              "subtext": {
+                "text": "42"
+              }
+            },
+            {
+              "common": {
+                "refreshDeeplink": "/product/kedy-thomas-munz-2936649286/?aspect_start_sku=2936650207&from_sku=2936650207&originSku=2936650207&is_apparel_size_selected=true&size_aspect_base_sku=2936649286",
+                "isSelected": false,
+                "isOutOfStock": false
+              },
+              "text": {
+                "text": "45 RU"
+              },
+              "subtext": {
+                "text": "45"
+              }
+            }
+          ],
+          "scrollType": "HORIZONTAL",
+          "moreText": {
+            "text": "Ещё",
+            "textColor": "textSecondary",
+            "trackingInfo": {}
+          },
+          "quantitySizeLines": 2
+        }
+      }
+    ]
+  }
+}
