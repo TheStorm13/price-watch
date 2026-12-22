@@ -6,6 +6,9 @@ from typing import Any
 from ...domain.models import MarketplaceCard
 
 
+MAX_VARIANTS = 500
+
+
 @dataclass(frozen=True)
 class OzonResponse:
     raw_text: str
@@ -35,3 +38,4 @@ class OzonProductData:
     gallery: dict[str, Any]
     seo_product: dict[str, Any]
     discovery_error: str | None = None
+    universal_aspects: dict[str, Any] | None = None

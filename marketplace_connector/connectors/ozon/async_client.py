@@ -13,7 +13,9 @@ from urllib.parse import urlparse
 
 from playwright.async_api import Error as PlaywrightError
 
-from ...domain.errors import InvalidProductId, MarketplaceUnavailable, MarketplaceSchemaChanged, ProductNotFound
+from ...domain.errors import (
+    AgeConfirmationRequired, InvalidProductId, MarketplaceSchemaChanged, MarketplaceUnavailable, ProductNotFound,
+)
 from ...application.collection_policy import MAX_IN_FLIGHT_REQUESTS
 from .json_transport import HOME_URL, OzonJsonTransport
 from .models import OzonResponse
@@ -139,7 +141,7 @@ class AsyncOzonClient:
             data = OzonProductParser.parse_json(raw_text, expected_external_id=article, collected_at=received_at)
             aspects, error = await complete_aspects(data.aspects, article,
                 lambda link: transport.fetch(article, modal_link=link))
-            data = replace(data, aspects=aspects, discovery_error=error)
+            data = replace(data, aspects=aspects, discovery_error=error or data.discovery_error)
             card = self._to_card(data)
         return OzonResponse(raw_text, card)
 
@@ -156,8 +158,8 @@ class AsyncOzonClient:
             raw_text = await transport.fetch(article)
             try:
                 data = OzonProductParser.parse_json(raw_text, expected_external_id=article)
-            except ProductNotFound:
-                # A valid search redirect is useful raw evidence of absence.
+            except (AgeConfirmationRequired, ProductNotFound):
+                # These storefront responses are useful in raw diagnostics.
                 return raw_text
             self._to_card(data)
             return raw_text

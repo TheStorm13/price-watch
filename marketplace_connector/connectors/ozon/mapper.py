@@ -10,6 +10,7 @@ from urllib.parse import urljoin, urlparse
 from ...domain.errors import MarketplaceSchemaChanged
 from .models import OzonProductData, OzonPrice
 from .identity import validate_ozon_identity
+from .universal_aspects import normalize_universal_aspects
 from ...domain.money import normalize_price
 from ...domain.models import (
     Attribute,
@@ -63,6 +64,12 @@ class OzonMapper:
                 f"Ozon вернул товар {external_id} вместо {expected_external_id}"
             )
 
+        discovery_error = data.discovery_error
+        if data.universal_aspects is not None:
+            aspects, discovery_error = normalize_universal_aspects(
+                data.universal_aspects, external_id, cls.OZON_URL
+            )
+
         seller_link = str(cls._dig(sticky, "seller", "link") or "")
         seller_name = str(cls._dig(sticky, "seller", "name") or "")
         seller_rating_value = cls._decimal(
@@ -106,8 +113,8 @@ class OzonMapper:
             attributes=tuple(cls._characteristics(characteristics)),
             description=str(ld_product.get("description") or ""),
             variants=tuple(cls._variants(aspects, external_id)),
-            extensions=({'variant_discovery_error': data.discovery_error}
-                        if data.discovery_error else cls._discovery_status(aspects)),
+            extensions=({'variant_discovery_error': discovery_error}
+                        if discovery_error else cls._discovery_status(aspects)),
             collected_at=data.received_at,
         )
 

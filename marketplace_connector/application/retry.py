@@ -5,7 +5,7 @@ import math
 from collections.abc import Awaitable, Callable
 from typing import TypeVar
 
-from ..domain.errors import ProductNotFound, RateLimited, UnsafeBrowserTeardown
+from ..domain.errors import AgeConfirmationRequired, ProductNotFound, RateLimited, UnsafeBrowserTeardown
 
 logger = logging.getLogger(__name__)
 T = TypeVar('T')
@@ -15,8 +15,8 @@ MAX_RETRY_WAIT = 30.0
 async def fetch_with_retry(fetch: Callable[[], Awaitable[T]]) -> T:
     try:
         return await fetch()
-    except (ProductNotFound, UnsafeBrowserTeardown):
-        raise  # Neither a confirmed absence nor unsafe teardown allows another fetch.
+    except (AgeConfirmationRequired, ProductNotFound, UnsafeBrowserTeardown):
+        raise
     except Exception as first:
         delay = 1.0
         if isinstance(first, RateLimited):
