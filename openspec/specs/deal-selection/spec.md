@@ -78,7 +78,7 @@ small-range, target-price and historical-savings-share conditions. All shall
 require a known in-stock current price. Small-range SHALL match maximum minus
 minimum ≤ the configured ruble tolerance. Share SHALL match current price ≤
 average − Q/100 × (average − minimum), only when average > minimum. Both SHALL
-require strictly more than 30×24 hours since the first positive-duration valid
+require strictly more than 14×24 hours since the first positive-duration valid
 priced interval within the two-year window, including its clipped anchor.
 Target-price SHALL match current price ≤ its variant's target without an age limit.
 All fulfilled reasons SHALL be returned in range/target/share order, with exact
@@ -97,15 +97,15 @@ SHALL show all reasons, each price on its own line, and uncertainty about future
 sales. Historical period selectors SHALL NOT alter the assessment.
 
 #### Scenario: Small observed price range
-- **WHEN** more than 30 days of history has min 315, max 340, tolerance 50 and current price 340
+- **WHEN** more than 14 days of history has min 315, max 340, tolerance 50 and current price 340
 - **THEN** the range condition matches, even if current price is above average
 
 #### Scenario: Share means progress from mean to minimum
-- **WHEN** average is 1000, minimum is 800 and the share threshold is 70 with a monthly baseline
+- **WHEN** average is 1000, minimum is 800 and the share threshold is 70 with more than 14 days of history
 - **THEN** price 860 or below matches; 860.01 does not
 
 #### Scenario: Target is available for new tracking
-- **WHEN** an in-stock variant costs 850 with a target of 900 and less than a month of history
+- **WHEN** an in-stock variant costs 850 with a target of 900 and less than 14 days of history
 - **THEN** its target matches, independent of the unavailable historical conditions
 
 ### Requirement: Target notifications observe new crossings

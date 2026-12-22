@@ -32,7 +32,7 @@ def assess_purchase(*, evaluated_at: datetime, history_started_at: datetime | No
                     minimum: Decimal | None, maximum: Decimal | None,
                     average: Decimal | None, target: Decimal | None,
                     settings: PurchaseSettings) -> dict:
-    eligible = history_started_at is not None and evaluated_at - history_started_at > timedelta(days=30)
+    eligible = history_started_at is not None and evaluated_at - history_started_at > timedelta(days=14)
     matches = []
     threshold = None
     with localcontext() as ctx:

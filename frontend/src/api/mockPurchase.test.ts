@@ -8,9 +8,18 @@ it('matches all OR criteria in domain order with exact decimal threshold', () =>
   expect(mockAssessment(input, settings)).toMatchObject({ isMatch: true, matches: ['small_range', 'target_price', 'historical_savings_share'], threshold: '860.00' })
   expect(mockAssessment({ ...input, price: '860.000000000001', target: null }, { ...settings, smallRangeTolerance: null }).matches).toEqual([])
 })
-it('requires strictly more than 30 days except for a target', () => {
-  expect(mockAssessment({ ...input, historyStartedAt: new Date(asOf - 30 * 86400000).toISOString() }, settings).matches).toEqual(['target_price'])
-  expect(mockAssessment({ ...input, historyStartedAt: null }, settings).historyEligible).toBe(false)
+it('requires strictly more than 14 days except for a target', () => {
+  const cutoff = asOf - 14 * 86400000
+  for (const historyStartedAt of [null, new Date(cutoff).toISOString(), new Date(cutoff + 1).toISOString()]) {
+    expect(mockAssessment({ ...input, historyStartedAt }, settings)).toMatchObject({
+      historyEligible: false,
+      matches: ['target_price'],
+    })
+  }
+  expect(mockAssessment({ ...input, historyStartedAt: new Date(cutoff - 1).toISOString() }, settings)).toMatchObject({
+    historyEligible: true,
+    matches: ['small_range', 'target_price', 'historical_savings_share'],
+  })
 })
 it('uses full range, allows constant price and zero tolerance, rejects undefined savings', () => {
   expect(mockAssessment({ ...input, price: '340', minimum: '315', maximum: '340', average: '320', target: null }, { ...settings, smallRangeTolerance: '50' }).matches).toEqual(['small_range'])
