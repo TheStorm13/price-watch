@@ -38,6 +38,7 @@
       "enum": [
         "in_stock",
         "out_of_stock",
+        "not_found",
         "unknown"
       ]
     },
@@ -220,6 +221,7 @@
           "enum": [
             "in_stock",
             "out_of_stock",
+            "not_found",
             "unknown"
           ]
         },

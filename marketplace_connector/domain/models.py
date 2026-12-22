@@ -15,6 +15,7 @@ from .money import normalize_price
 class Availability(str, Enum):
     IN_STOCK = "in_stock"
     OUT_OF_STOCK = "out_of_stock"
+    NOT_FOUND = "not_found"
     UNKNOWN = "unknown"
 
 
@@ -106,7 +107,7 @@ class MarketplaceCard:
         if self.collected_at.tzinfo is None:
             raise ValueError("collected_at должен содержать часовой пояс")
         object.__setattr__(self, "price", normalize_price(self.price))
-        if self.availability == Availability.OUT_OF_STOCK:
+        if self.availability in (Availability.OUT_OF_STOCK, Availability.NOT_FOUND):
             object.__setattr__(self, "price", None)
         variants = tuple(self.variants)
         refs = [variant.ref for variant in variants]

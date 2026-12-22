@@ -131,7 +131,7 @@ class GroupInput(ApiModel):
 
 class TransferHistoryPoint(ApiModel):
     price: Decimal | None
-    availability: Literal["in_stock", "out_of_stock", "unknown"]
+    availability: Literal["in_stock", "out_of_stock", "not_found", "unknown"]
     observed_at: datetime
 
     @field_validator("price", mode="before", json_schema_input_type=str | None)

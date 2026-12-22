@@ -6,8 +6,9 @@ type CardSortValues = Pick<TrackedCardView, 'id' | 'currentAvailability' | 'curr
 function availabilityRank(card: CardSortValues): number {
   if (card.currentAvailability === 'in_stock') return 0
   if (card.currentAvailability === 'out_of_stock') return 1
-  if (card.currentAvailability === 'unknown') return 2
-  return 3
+  if (card.currentAvailability === 'not_found') return 2
+  if (card.currentAvailability === 'unknown') return 3
+  return 4
 }
 
 export function compareDefaultCards(

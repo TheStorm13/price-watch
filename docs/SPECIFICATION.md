@@ -44,7 +44,7 @@ Wildberries, AliExpress и Яндекс Маркете представлен о
 - `card_id` — обязательный внешний ключ на `marketplace_cards`;
 - `collection_run_id` — запуск, во время которого получено наблюдение;
 - `price` — текущая числовая цена или `null`;
-- `availability` — `in_stock`, `out_of_stock` или `unknown`;
+- `availability` — `in_stock`, `out_of_stock`, `not_found` или `unknown`;
 - `observed_at` — время наблюдения с часовым поясом;
 - `snapshot` — полный унифицированный объект в `jsonb`.
 

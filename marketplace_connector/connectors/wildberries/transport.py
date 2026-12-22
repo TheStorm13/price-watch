@@ -15,7 +15,7 @@ from uuid import uuid4
 from playwright.async_api import Error as PlaywrightError
 
 from ...application.collection_policy import MAX_IN_FLIGHT_REQUESTS
-from ...domain.errors import MarketplaceSchemaChanged, MarketplaceUnavailable, RateLimited, SessionUnavailable, UnsafeBrowserTeardown
+from ...domain.errors import ArticleNotFound, MarketplaceSchemaChanged, MarketplaceUnavailable, RateLimited, SessionUnavailable, UnsafeBrowserTeardown
 from .identity import WildberriesRef
 
 HOME_URL = 'https://www.wildberries.ru/'
@@ -168,11 +168,14 @@ class WildberriesTransport:
                 if not isinstance(data['payload'].get('payments'), list):
                     raise ValueError('неверные способы оплаты')
             elif article:
-                products = data.get('products')
-                if not isinstance(products, list) or sum(str(p.get('id')) == article for p in products if isinstance(p, dict)) != 1:
-                    raise ValueError('ответ не содержит ровно один выбранный товар')
                 if parse_qs(urlsplit(response.url).query).get('curr') != ['rub']:
                     raise ValueError('неподтверждённая валюта')
+                products = data.get('products')
+                if products == []:
+                    state.fatal = ArticleNotFound(f'Wildberries не вернул товар для артикула {article}')
+                    return
+                if not isinstance(products, list) or sum(str(p.get('id')) == article for p in products if isinstance(p, dict)) != 1:
+                    raise ValueError('ответ не содержит ровно один выбранный товар')
             state.errors.pop(kind, None)
         except UnsafeBrowserTeardown as exc:
             self._failure = state.fatal = exc

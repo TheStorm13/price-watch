@@ -156,6 +156,7 @@ SPA на React, TypeScript и Vite внутри Tauri и работает пов
 - `null` отображается как «—», а не `0`;
 - `in_stock` — «В наличии»;
 - `out_of_stock` — «Нет в наличии»;
+- `not_found` — «Нет товара»;
 - `unknown` — «Неизвестно»;
 - отсутствие истории — «Нет данных»;
 - в обычной плитке относительное время («5 минут назад») сопровождается точной датой в tooltip; в строках списка и заголовках групп время не показывается;
@@ -507,7 +508,7 @@ mock API. В клиентский bundle могут попадать тольк�
 
 ```ts
 type Marketplace = 'ozon' | 'wildberries' | 'aliexpress' | 'yandex-market'
-type Availability = 'in_stock' | 'out_of_stock' | 'unknown'
+type Availability = 'in_stock' | 'out_of_stock' | 'not_found' | 'unknown'
 
 interface MarketplaceCard {
   id: number

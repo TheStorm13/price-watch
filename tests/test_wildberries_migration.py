@@ -38,6 +38,26 @@ class WildberriesMigrationTests(unittest.TestCase):
             before[0]['external_id']='1:2'
             self.assertEqual(after,before)
 
+    def test_missing_article_migration_preserves_history_and_rejects_price(self):
+        from sqlalchemy.exc import IntegrityError
+
+        with migration_schema('0025_sku_quantity') as (db, config):
+            with db.engine.begin() as c:
+                c.execute(text("INSERT INTO marketplace_cards(marketplace,external_id) VALUES ('wildberries','1')"))
+                c.execute(text("INSERT INTO card_variants(card_id,marketplace,external_id) VALUES (1,'wildberries','1:2')"))
+                c.execute(text("INSERT INTO price_history(card_id,variant_id,price,availability,observed_at,snapshot)"
+                               " VALUES (1,1,123,'in_stock',now(),'{}')"))
+                before = c.execute(text('SELECT * FROM price_history')).all()
+            with patch('logging.config.fileConfig'):
+                command.upgrade(config, '0026_product_not_found')
+            insert = text("INSERT INTO price_history(card_id,variant_id,price,availability,observed_at,snapshot)"
+                          " VALUES (1,1,:price,'not_found',now(),'{}')")
+            with db.engine.begin() as c:
+                self.assertEqual(c.execute(text('SELECT * FROM price_history')).all(), before)
+                c.execute(insert, {'price': None})
+            with self.assertRaises(IntegrityError), db.engine.begin() as c:
+                c.execute(insert, {'price': 123})
+
     def test_conflict_or_active_run_aborts_without_changes(self):
         for active in [False,True]:
             with self.subTest(active=active), migration_schema('0015_aliexpress_sku') as (db,config):

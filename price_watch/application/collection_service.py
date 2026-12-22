@@ -6,7 +6,7 @@ from time import monotonic
 import sys
 from contextlib import AsyncExitStack, asynccontextmanager
 from datetime import datetime, timezone
-from marketplace_connector.domain.errors import ProductNotFound, UnsafeBrowserTeardown
+from marketplace_connector.domain.errors import ArticleNotFound, ProductNotFound, UnsafeBrowserTeardown
 from marketplace_connector.domain.models import Availability, ProductRef, MarketplaceCard
 from marketplace_connector.application.product_service import ProductService
 from ..domain.models import LeaseLost
@@ -66,10 +66,11 @@ class CollectionService:
                     snapshot = await products.get_product(card.ref.marketplace, card.ref.external_id)
                 except UnsafeBrowserTeardown:
                     raise
-                except ProductNotFound:
+                except ProductNotFound as exc:
+                    availability = Availability.NOT_FOUND if isinstance(exc, ArticleNotFound) else Availability.OUT_OF_STOCK
                     snapshot = MarketplaceCard(ref=ProductRef(card.ref.marketplace, card.ref.external_id),
                         title=card.title if card.title and card.title.strip() else f'Товар {card.ref.external_id}',
-                        url=card.url or '', availability=Availability.OUT_OF_STOCK,
+                        url=card.url or '', availability=availability,
                         collected_at=datetime.now(timezone.utc))
                 except Exception as exc:
                     return card, None, exc, traceback.format_exc()

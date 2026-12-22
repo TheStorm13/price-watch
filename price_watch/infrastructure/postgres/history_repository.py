@@ -71,7 +71,7 @@ class HistoryRepository:
         return [PriceHistoryPoint(
             id=record.id, card_id=record.card_id, variant_id=record.variant_id,
             collection_run_id=record.collection_run_id,
-            price=None if record.availability == "out_of_stock" else record.price,
+            price=None if record.availability in ("out_of_stock", "not_found") else record.price,
             availability=record.availability, observed_at=record.observed_at,
         ) for record in records]
 

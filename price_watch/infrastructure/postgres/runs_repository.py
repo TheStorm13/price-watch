@@ -12,7 +12,7 @@ from ...domain.models import RunLease, LeaseLost, StopRequested, TrackedCard
 from ...domain.collection_policy import CollectionPolicy
 from ...domain.errors import NoCards
 from ...ports.runs import Clock
-from marketplace_connector.domain.models import MarketplaceCard
+from marketplace_connector.domain.models import Availability, MarketplaceCard
 from marketplace_connector.serialization.product_json import card_to_dict
 from .database import AsyncDatabase
 from .models import CollectionRunRecord, CollectionRunTargetRecord, MarketplaceCardRecord, PriceHistoryRecord, CardVariantRecord
@@ -47,7 +47,8 @@ class RunRepository:
             variant = await session.get(CardVariantRecord, card.variant_id)
             if card_record is None or variant is None or variant.card_id != card.id:
                 raise LookupError(f"Вариант не найден: {card.variant_id}")
-            if card.ref.marketplace in ('aliexpress', 'wildberries') and ':' not in card.ref.external_id:
+            if (card.ref.marketplace in ('aliexpress', 'wildberries') and ':' not in card.ref.external_id
+                    and snapshot.availability != Availability.NOT_FOUND):
                 if not snapshot.variants:
                     raise ValueError('Ответ товара не содержит вариантов для отслеживания')
                 await self._discover_variants(session, lease, card_record, snapshot, initial=True)

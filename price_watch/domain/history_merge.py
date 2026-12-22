@@ -14,7 +14,7 @@ class HistoryEvent:
     source_id: int
 
     def __post_init__(self) -> None:
-        if self.availability == "out_of_stock":
+        if self.availability in ("out_of_stock", "not_found"):
             object.__setattr__(self, "price", None)
 
 
